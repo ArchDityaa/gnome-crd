@@ -56,6 +56,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 - `docs/images/banner.svg` — banner untuk README.
 - `docs/adding-screenshots.md` — panduan mengambil screenshot dari sesi CRD dan
   memasukkannya ke repo (3 cara, termasuk drag & drop lewat Chrome di dalam sesi).
+- `.github/workflows/gnome26-wayland-beta.yml` + `scripts/wayland/00-system-performance-tuning.sh` —
+  **System Performance Tuning** di awal job: sysctl `vm.swappiness=10`,
+  `vm.vfs_cache_pressure=50`, `vm.dirty_background_ratio=5`, `vm.dirty_ratio=10`,
+  `vm.dirty_writeback_centisecs=300`, `vm.dirty_expire_centisecs=2000`,
+  `vm.watermark_scale_factor=5`, `net.core.netdev_max_backlog=2000`, dan
+  pasang/aktifkan `irqbalance` untuk distribusi interupsi ke 4 core CPU.
+  Semua bersifat live (runtime), tanpa restart, aman untuk proses CRD.
 
 ### Changed
 

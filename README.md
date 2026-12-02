@@ -114,7 +114,10 @@ ketiga). Diuji **7 November 2026**
 - video **AV1 ±60 fps** (adaptif terhadap klien/jaringan),
 - **audio** lewat PipeWire CRD,
 - **animasi** aktif walau software rendering,
-- input keyboard/mouse via Mutter RemoteDesktop/EI.
+- input keyboard/mouse via Mutter RemoteDesktop/EI,
+- **tuning performa** di awal job: sysctl (swappiness=10, cache pressure=50,
+  dirty ratios diturunkan, netdev_max_backlog=2000) dan `irqbalance` aktif
+  untuk distribusi interupsi ke 4 core CPU — tanpa restart, aman untuk proses CRD.
 
 Mode Wayland CRD tetap **eksperimental di upstream**. Jika layar sempat blank,
 tunggu 1–2 menit lalu reconnect — watchdog me-restart host otomatis. Panduan
