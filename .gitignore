@@ -9,6 +9,10 @@ Thumbs.db
 # Log & artefak lokal
 *.log
 tmp/
+# Artefak step "Capture desktop proof" (diunggah sebagai artifact, bukan sumber)
+desktop-proof.png
+desktop-proof.webm
+crash-dumps/
 
 # Python
 __pycache__/
