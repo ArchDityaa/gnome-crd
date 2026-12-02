@@ -23,16 +23,22 @@ apply_sysctl() {
 }
 
 # --- irqbalance: distribusi interupsi ke semua 4 core CPU ---
+# Best-effort: bila paket gagal dipasang (mis. mirror sesaat down), jangan
+# menggagalkan seluruh build. apt list sudah segar dari step Prepare System,
+# jadi tidak perlu `apt-get update` ganda di sini.
 setup_irqbalance() {
   if ! command -v irqbalance > /dev/null 2>&1; then
-    sudo apt-get update -qq
     sudo apt-get install -y -qq irqbalance
   fi
   sudo systemctl enable --now irqbalance
 }
 
 run_quiet "Terapkan tuning sysctl" apply_sysctl
-run_quiet "Pasang dan aktifkan irqbalance" setup_irqbalance
+RQ_SOFT=1 run_quiet "Pasang dan aktifkan irqbalance" setup_irqbalance || true
 
-ok "Tuning sistem selesai (swappiness=10, vfs_cache_pressure=50, netdev_max_backlog=2000, irqbalance active)"
+if systemctl is-active --quiet irqbalance 2>/dev/null; then
+  ok "Tuning sistem selesai (sysctl diterapkan, irqbalance active)"
+else
+  warn "sysctl diterapkan; irqbalance tidak aktif (opsional, dilewati)"
+fi
 step_done
