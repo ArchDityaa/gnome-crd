@@ -7,6 +7,17 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
 # shellcheck source=lib/logging.sh
 source "$SCRIPT_DIR/lib/logging.sh"
+# shellcheck source=../lib/healthcheck.sh
+source "$SCRIPT_DIR/../lib/healthcheck.sh"
+
+HC_SESSION_PROC=gnome-shell
+HC_WAYLAND=1
+if [ -n "${GITHUB_WORKSPACE:-}" ]; then
+  HC_LOG="$GITHUB_WORKSPACE/artifacts/health.jsonl"
+else
+  HC_LOG="${CI_LOG_DIR:-/tmp/ci-logs}/health.jsonl"
+fi
+export HC_SESSION_PROC HC_WAYLAND HC_LOG
 
 RUNNER_UID=$(id -u runner)
 as_runner() {
@@ -54,6 +65,7 @@ ok "Chrome Remote Desktop berjalan (Wayland BETA)"
 kv "Akses" "https://remotedesktop.google.com/access"
 kv "Pengguna" "runner"
 kv "Monitor" "cek tiap $(( INTERVAL / 60 )) menit · heartbeat tiap $(( INTERVAL * HEARTBEAT_EVERY / 60 )) menit"
+kv "Health log" "$HC_LOG"
 warn "Jangan batalkan workflow selama sesi digunakan"
 
 # Konfigurasi host CRD (nama file memakai hash: host#<hash>.json).
@@ -217,7 +229,9 @@ while :; do
   fi
 
   # ---- 6. Heartbeat: tiap 30 menit, atau segera saat ada insiden ----
+  healthcheck_append
   if [ "$INCIDENT" -eq 1 ] || [ $(( CYCLE % HEARTBEAT_EVERY )) -eq 0 ]; then
+    healthcheck_warn
     printf '  %s%s%s  up %sm · sisa ~%sm · host %s · shell %s (pid %s) · portal %s · extra-shell %sx · restart %sx\n' \
       "$C_D" "$(date +%H:%M)" "$C_N" \
       "$(( ELAPSED / 60 ))" "$(( REMAIN / 60 ))" "$HOST_NOW" \

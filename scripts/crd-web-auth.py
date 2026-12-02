@@ -132,8 +132,21 @@ def set_status(
     atomic_write_json(STATUS_FILE, data)
 
 
+START_HOST = "/opt/google/chrome-remote-desktop/start-host"
+REDIRECT_URL = "https://remotedesktop.google.com/_/oauthredirect"
+CODE_RE = re.compile(r'--code=(?:"([^"]+)"|\'([^\']+)\'|(\S+))')
+SAFE_CODE = re.compile(r"^[A-Za-z0-9._~+/%=:-]{8,2048}$")
+
+
 def normalize_command(raw: str) -> tuple[str | None, str | None]:
-    """Bersihkan + validasi perintah. Return (command, error)."""
+    """Validasi perintah lalu bangun ulang bentuk kanonik yang aman.
+
+    Perintah dari form TIDAK pernah dieksekusi apa adanya. Hanya nilai
+    ``--code`` yang diambil, divalidasi dengan allowlist karakter, lalu
+    perintah dibangun ulang dari path binary dan URL redirect yang tetap.
+    Ini menutup bypass seperti ``DISPLAY=:0 rm -rf / # ...`` yang lolos
+    dari validasi blocklist lama.
+    """
     command = raw.replace("\r", "").strip()
 
     if not command:
@@ -141,21 +154,13 @@ def normalize_command(raw: str) -> tuple[str | None, str | None]:
     if len(command.encode("utf-8")) > MAX_COMMAND_BYTES:
         return None, "Perintah terlalu panjang (maksimal 4096 byte)."
 
-    # Buang --name=... (termasuk bentuk --name=$(hostname)). Workflow akan
-    # menambahkan --name sendiri (mis. "gnome"/"cinnamon") supaya device
-    # selalu tampil dengan nama yang konsisten.
-    command = re.sub(r'--name=(?:"[^"]*"|\S+)', "", command).strip()
-
     if "\n" in command or "\r" in command:
         return None, "Perintah harus satu baris."
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in command):
         return None, "Perintah mengandung karakter kontrol."
-    if "start-host" not in command:
-        return None, "Perintah tidak mengandung 'start-host'."
-    if "--code=" not in command:
-        return None, "Perintah tidak mengandung '--code='."
     if not (
-        command.startswith("/opt/google/chrome-remote-desktop/start-host")
+        command.startswith(START_HOST)
+        or command.startswith(f"DISPLAY= {START_HOST}")
         or command.startswith("DISPLAY=")
     ):
         return None, (
@@ -163,11 +168,46 @@ def normalize_command(raw: str) -> tuple[str | None, str | None]:
             "halaman headless Chrome Remote Desktop."
         )
 
-    for bad in FORBIDDEN:
-        if bad in command:
+    # Buang --name=... (termasuk bentuk --name=$(hostname)) sebelum memeriksa
+    # metakarakter: nama device selalu ditentukan workflow, bukan pengguna.
+    scan = re.sub(r'--name=(?:"[^"]*"|\S+)', "", command).strip()
+
+    # Tolak sisa shell metacharacter sebelum parsing. `#` juga ditolak agar
+    # komentar tidak bisa "menyembunyikan" sisa perintah.
+    for bad in (*FORBIDDEN, "#"):
+        if bad in scan:
             return None, f"Perintah mengandung karakter yang tidak diizinkan: {bad!r}"
 
-    return command, None
+    if START_HOST not in scan:
+        return None, "Perintah tidak mengandung 'start-host'."
+
+    match = CODE_RE.search(scan)
+    if not match:
+        return None, "Perintah tidak mengandung '--code=' yang valid."
+    code = next((group for group in match.groups() if group), "")
+    if not SAFE_CODE.fullmatch(code):
+        return None, "Nilai --code tidak valid (karakter atau panjang tidak sesuai)."
+
+    # redirect-url boleh tidak ada; kalau ada harus persis URL resmi.
+    for redirect in re.findall(r'--redirect-url=(?:"([^"]*)"|\'([^\']*)\'|(\S+))', scan):
+        value = next((group for group in redirect if group is not None), "")
+        if value != REDIRECT_URL:
+            return None, "Nilai --redirect-url tidak sesuai halaman headless Google."
+
+    # Setelah argumen yang dikenal dibuang, tidak boleh ada token tersisa.
+    # Ini menolak `... --name=$(hostname); id` dan bentuk argumen liar lain.
+    rest = scan.replace(START_HOST, "", 1)
+    rest = re.sub(r'--code=(?:"[^"]*"|\'[^\']*\'|\S+)', "", rest)
+    rest = re.sub(r'--redirect-url=(?:"[^"]*"|\'[^\']*\'|\S+)', "", rest)
+    rest = re.sub(r'^DISPLAY=\s*', "", rest.strip())
+    if rest:
+        return None, "Perintah mengandung argumen yang tidak dikenal."
+
+    # Bentuk kanonik: tidak ada input pengguna selain `code` yang lolos.
+    return (
+        f'DISPLAY= {START_HOST} --code="{code}" --redirect-url="{REDIRECT_URL}"',
+        None,
+    )
 
 
 PAGE_TEMPLATE = r"""<!doctype html>

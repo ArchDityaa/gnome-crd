@@ -175,6 +175,11 @@ Click **Fork** (top right) → **Create fork**.
 **Settings → Secrets and variables → Actions → New repository secret**
 (value: at least 6 digits). If unset, the default PIN is `123456`.
 
+**Optional — OS user password:** the `RUNNER_PASSWORD` secret sets the
+password for the `runner` user. If unset, the workflow generates a random
+per-run password (never printed to the log). `sudo` inside the session still
+works without a prompt.
+
 ### 4. Open the auth form and authorize
 
 After installation finishes (**~20–40 minutes**), the log shows:
@@ -229,7 +234,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 
 | | |
 |---|---|
-| **User** | `runner` (password: `root`) |
+| **User** | `runner` (random per-run password / `RUNNER_PASSWORD` secret; passwordless `sudo`) |
 | **PIN** | `123456` (or your `CRD_PIN` secret) |
 | **Device** | `gnome` / `cinnamon` (depending on the workflow) |
 | **Duration** | up to ~6 hours, then the VM is shut down automatically |
@@ -302,6 +307,9 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
     the code may expire before registration; prefer the web form.
   - Change the default PIN `123456`. CRD access still requires your Google
     login, but a strong PIN is recommended.
+  - The `runner` OS password is random per run (or from `RUNNER_PASSWORD`),
+    no longer `root`. Passwordless `sudo` is kept so `safe-upgrade` stays easy;
+    root access is bound to the CRD session (Google + PIN).
 - **Staying up to date:** forks don't auto-update. Use GitHub's **Sync fork**
   button to pull the latest fixes.
 
@@ -344,16 +352,19 @@ Development guide: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   │   ├── gnome24.yml          # main GNOME workflow (Ubuntu 24.04, X11)
 │   │   ├── cinnamon.yml         # Cinnamon 26 workflow (X11, device 'cinnamon')
 │   │   ├── gnome26-wayland-beta.yml # GNOME 26 Wayland (verified; upstream BETA)
-│   │   └── lint.yml             # CI: actionlint + yamllint + shellcheck
+│   │   └── lint.yml             # CI: actionlint + yamllint + shellcheck + Python tests
 │   ├── ISSUE_TEMPLATE/
 │   └── dependabot.yml
 ├── scripts/
 │   ├── gnome24/                 # one script per GNOME 24.04 workflow step
 │   ├── cinnamon/                # one script per Cinnamon 26 workflow step
 │   ├── wayland/                 # one script per GNOME 26 Wayland workflow step
-│   │   └── lib/logging.sh       # logging helper for every Wayland step
+│   │   └── lib/logging.sh       # compatibility shim to scripts/lib
+│   ├── lib/                     # shared logging, healthcheck, X11 keep-alive
 │   ├── crd-web-auth.py          # auth form server (token + status)
 │   └── safe-upgrade.sh          # session-safe upgrade helper
+├── tests/
+│   └── test_crd_web_auth.py     # auth command validation unit tests
 ├── assets/
 │   ├── gnome24/                 # apt pins, dconf, .desktop, session, extension
 │   ├── cinnamon/                # apt pins, dconf, .desktop, session, autostart
@@ -399,6 +410,7 @@ yamllint .
 # are intentional); -x follows sourced files.
 find scripts assets -name '*.sh' -print0 | xargs -0 shellcheck -x
 python3 -m py_compile scripts/crd-web-auth.py scripts/wayland/*.py
+python3 -m unittest discover -s tests -v
 # actionlint: https://github.com/rhysd/actionlint
 actionlint -ignore SC2016 -ignore SC2034 -ignore SC2012 \
   -ignore 'label "ubuntu-26.04" is unknown'

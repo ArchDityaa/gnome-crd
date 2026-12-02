@@ -37,7 +37,8 @@ Struktur ini memudahkan penambahan desktop environment lain nanti.
 
 ## Bisa install software sendiri di dalam sesi?
 
-Bisa. Anda punya akses `sudo` penuh sebagai user `runner` (password: `root`).
+Bisa. Anda punya akses `sudo` penuh sebagai user `runner` tanpa prompt
+(password OS acak per-run, atau dari secret `RUNNER_PASSWORD`).
 Install lewat `apt`, `snap` tidak tersedia (sengaja dihapus), atau pakai
 AppImage/Flatpak manual.
 

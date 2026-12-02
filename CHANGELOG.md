@@ -59,6 +59,27 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Keamanan form otorisasi:** `normalize_command()` kini mem-parse hanya
+  `--code` (allowlist karakter), mewajibkan `--redirect-url` resmi, dan
+  membangun ulang perintah kanonik. Perintah mentah dari form tidak lagi
+  dieksekusi via `bash -c`, menutup bypass tipe
+  `DISPLAY=:0 ... # start-host --code=...`.
+- **Workflow hardening:** `permissions: contents: read`, `concurrency`
+  (satu sesi per device), `persist-credentials: false`, dan action dipin ke
+  commit SHA (Dependabot tetap memperbarui).
+- **Kredensial user:** password OS `runner` kini acak per-run atau dari secret
+  `RUNNER_PASSWORD` (bukan hardcoded `root`); `sudo` tetap tanpa prompt untuk
+  `safe-upgrade`.
+- **Resolusi Wayland:** virtual monitor diselaraskan ke `1920x1080` sesuai
+  dokumentasi (sebelumnya kode memakai `1280x720`).
+- **CI:** menambah syntax check Python dan unit test
+  `tests/test_crd_web_auth.py`.
+- **Refactor bersama:** logika form otorisasi, monitor sesi X11, dan healthcheck
+  dipindah ke `scripts/lib/`; skrip varian kini wrapper tipis sehingga GNOME,
+  Cinnamon, dan Wayland tidak lagi punya salinan yang bisa drift.
+- **Healthcheck JSONL:** keep-alive menulis `artifacts/health.jsonl` tiap 5
+  menit (host CRD, proses sesi, portal, socket Wayland, disk, RAM, crash dump)
+  dan mengunggahnya sebagai artifact `session-health-*`.
 - Refactor workflow menjadi modular: seluruh blok `run:` dan heredoc statis
   dipindahkan ke `scripts/<workflow>/` dan `assets/<workflow>/`. Ukuran YAML
   turun drastis — `gnome24.yml` 1.674 → 279 baris, `cinnamon.yml` 1.685 → 272,
@@ -112,6 +133,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Removed
 
+- `.github/workflows/sshx.yml` — terminal publik 6 jam dengan installer
+  `curl | sh` tanpa pin; permukaan serangan tidak sebanding dengan manfaatnya.
 - `.github/workflows/gnome.yml` — workflow alur lama (perintah CRD diambil
   **sebelum** run, ditempel ke input `crd_host_command`) dihapus. Semua
   workflow aktif kini memakai alur form otorisasi web.

@@ -38,6 +38,16 @@ on:
         required: false
         type: string
 
+# Token hanya perlu membaca repo. Jangan beri default write yang lebih luas.
+permissions:
+  contents: read
+
+# Cegah dua run desktop GNOME berjalan bersamaan: device CRD "gnome"
+# akan duplikat dan kode otorisasi saling menimpa.
+concurrency:
+  group: crd-desktop-gnome
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -46,7 +56,9 @@ jobs:
     steps:
 
       - name: Checkout repository (for scripts/)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - id: dated
         run: echo "today=$(date +'%Y%m%d')" >> "$GITHUB_OUTPUT"
@@ -59,7 +71,7 @@ jobs:
       # tidak mengunduh ulang ~GB. Solusi resmi: pisah restore + save, dan
       # save pakai `if: always()` (lihat step "Save apt package cache").
       - name: Restore apt package cache (re-run cepat, tak unduh ulang ~GB)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2404-${{ steps.dated.outputs.today }}
@@ -82,6 +94,8 @@ jobs:
       # CREATE REMOTE USER
       # ============================================================
       - name: Setup Remote User
+        env:
+          RUNNER_PASSWORD: ${{ secrets.RUNNER_PASSWORD }}
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/03-setup-remote-user.sh"
 
       # ============================================================
@@ -131,7 +145,7 @@ jobs:
       - name: Save apt package cache
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2404-${{ steps.dated.outputs.today }}
@@ -277,3 +291,15 @@ jobs:
       # ============================================================
       - name: Keep Alive
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/19-keep-alive.sh"
+
+      # Healthcheck JSONL (disk, RAM, host CRD, proses sesi, crash dump).
+      # Ditulis tiap 5 menit oleh keep-alive; berguna untuk audit sesi panjang.
+      - name: Upload session health log
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: session-health-${{ github.run_id }}
+          path: artifacts/health.jsonl
+          if-no-files-found: ignore
+          retention-days: 3

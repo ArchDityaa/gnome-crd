@@ -9,6 +9,10 @@ Thumbs.db
 # Log & artefak lokal
 *.log
 tmp/
+desktop-proof.png
+desktop-proof.webm
+crash-dumps/
+artifacts/
 
 # Python
 __pycache__/
