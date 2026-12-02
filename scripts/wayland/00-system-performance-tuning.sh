@@ -8,7 +8,7 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 # shellcheck source=lib/logging.sh
 source "$SCRIPT_DIR/lib/logging.sh"
 
-step "00/12" "System performance tuning"
+step "TUNE" "System performance tuning"
 
 # --- sysctl tuning (live, tanpa restart, aman untuk proses CRD) ---
 apply_sysctl() {

@@ -114,7 +114,10 @@ overrides never apply.
 - **AV1 video at ~60 fps** (adaptive to client/network),
 - **audio** through the CRD PipeWire instance,
 - **animations** enabled despite software rendering,
-- keyboard/mouse input via Mutter RemoteDesktop/EI.
+- keyboard/mouse input via Mutter RemoteDesktop/EI,
+- **performance tuning** at job start: sysctl (swappiness=10, cache pressure=50,
+  lowered dirty ratios, netdev_max_backlog=2000) and `irqbalance` enabled for
+  interrupt distribution across 4 CPU cores — no restart, safe for CRD process.
 
 CRD's Wayland mode is still **experimental upstream**. If the screen goes
 blank, wait 1–2 minutes and reconnect — the watchdog restarts the host
