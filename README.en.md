@@ -118,6 +118,7 @@ overrides never apply.
 - **performance tuning** at job start: sysctl (swappiness=10, cache pressure=50,
   lowered dirty ratios, netdev_max_backlog=2000) and `irqbalance` enabled for
   interrupt distribution across 4 CPU cores — no restart, safe for CRD process.
+  Details & how to revert: **[docs/performance.md](docs/performance.md)**.
 
 CRD's Wayland mode is still **experimental upstream**. If the screen goes
 blank, wait 1–2 minutes and reconnect — the watchdog restarts the host

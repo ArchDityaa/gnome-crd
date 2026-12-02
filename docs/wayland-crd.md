@@ -47,16 +47,17 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 > sesi uji di atas. CRD memilih codec/frame rate secara adaptif; jaringan,
 > perangkat klien, dan beban CPU runner dapat mengubah hasilnya.
 
-**Tuning performa runner (step *System Performance Tuning*):** di awal job,
-workflow menerapkan `sysctl` live — `vm.swappiness=10`, `vm.vfs_cache_pressure=50`,
-`vm.dirty_background_ratio=5`, `vm.dirty_ratio=10`,
+**Tuning performa runner (step *System Performance Tuning*):** setelah
+`Prepare System`, workflow menerapkan `sysctl` live — `vm.swappiness=10`,
+`vm.vfs_cache_pressure=50`, `vm.dirty_background_ratio=5`, `vm.dirty_ratio=10`,
 `vm.dirty_writeback_centisecs=300`, `vm.dirty_expire_centisecs=2000`,
 `vm.watermark_scale_factor=5`, `net.core.netdev_max_backlog=2000` — lalu
-memasang dan mengaktifkan `irqbalance` agar interupsi hardware tersebar ke
-4 core CPU. Semua bersifat **runtime**: tanpa restart, tanpa mematikan proses,
-dan **aman untuk CRD** (tidak ada `systemctl restart` pada
+memasang dan mengaktifkan `irqbalance` (best-effort) agar interupsi hardware
+tersebar ke 4 core CPU. Semua bersifat **runtime**: tanpa restart, tanpa
+mematikan proses, dan **aman untuk CRD** (tidak ada `systemctl restart` pada
 `chrome-remote-desktop@runner`). Karena runner GitHub-hosted bersifat ephemeral,
-pengaturan hilang setelah job selesai — yang memang diinginkan.
+pengaturan hilang setelah job selesai — yang memang diinginkan. Rasional tiap
+parameter dan cara revert: **[performance.md](performance.md)**.
 
 ---
 

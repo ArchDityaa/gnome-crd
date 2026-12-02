@@ -66,15 +66,6 @@ jobs:
       - name: Initialize logging helpers
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/01-initialize-logging-helpers.sh"
 
-      # ------------------------------------------------------------------
-      # TWEAK · SISTEM PERFORMANCE (live, tanpa restart, CRD aman)
-      # Terapkan sysctl + irqbalance sekali di awal job. Runner GitHub
-      # hosted bersifat ephemeral, sehingga pengaturan hilang setelah job
-      # selesai — tidak masalah karena hanya diperlukan selama sesi CI.
-      # ------------------------------------------------------------------
-      - name: System Performance Tuning
-        run: bash "$GITHUB_WORKSPACE/scripts/wayland/00-system-performance-tuning.sh"
-
       # Cache .deb: restore di awal, save terpisah (`if: always()`) sebelum
       # step registrasi, supaya re-run setelah kegagalan tidak mengunduh ulang.
       - name: Restore apt package cache
@@ -92,6 +83,16 @@ jobs:
       # ------------------------------------------------------------------
       - name: Prepare System
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/02-prepare-system.sh"
+
+      # ------------------------------------------------------------------
+      # TWEAK · SISTEM PERFORMANCE (live, tanpa restart, CRD aman)
+      # Dijalankan SETELAH Prepare System agar apt list sudah segar — tidak
+      # perlu `apt-get update` ganda. Runner GitHub hosted ephemeral, jadi
+      # pengaturan hilang setelah job selesai (memang hanya untuk sesi CI).
+      # irqbalance bersifat best-effort; sysctl tetap wajib.
+      # ------------------------------------------------------------------
+      - name: System Performance Tuning
+        run: bash "$GITHUB_WORKSPACE/scripts/wayland/00-system-performance-tuning.sh"
 
       # ------------------------------------------------------------------
       # 02 · DESKTOP + APLIKASI (SATU TRANSAKSI APT)
