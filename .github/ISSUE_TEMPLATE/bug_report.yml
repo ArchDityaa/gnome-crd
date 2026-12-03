@@ -7,8 +7,8 @@ body:
     attributes:
       value: |
         Terima kasih sudah melapor. **Jangan pernah paste** URL form otorisasi
-        (mengandung token), isi `crd_host_command`, kode OAuth (`--code=...`),
-        atau PIN Anda. Cukup tempelkan potongan LOG yang relevan.
+        (mengandung token), kode OAuth (`--code=...`), atau PIN Anda. Cukup
+        tempelkan potongan LOG yang relevan.
 
   - type: dropdown
     id: desktop
