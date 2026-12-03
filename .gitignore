@@ -13,6 +13,8 @@ tmp/
 desktop-proof.png
 desktop-proof.webm
 crash-dumps/
+# Health log / artefak yang ditulis keep-alive saat run lokal
+artifacts/
 
 # Python
 __pycache__/
