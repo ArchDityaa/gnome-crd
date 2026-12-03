@@ -4,9 +4,13 @@ Panduan lengkap untuk masalah yang paling sering muncul saat menjalankan
 **GNOME 24.04**, **Cinnamon 26**, atau **GNOME 26 + CRD (Wayland BETA)**
 (desktop + Chrome Remote Desktop).
 
-> **Jangan pernah paste** URL form (mengandung token), isi `crd_host_command`,
-> kode OAuth (`--code=...`), atau PIN Anda ke issue/log publik. Cukup potongan
-> log yang relevan.
+> **Jangan pernah paste** URL form (mengandung token), kode OAuth
+> (`--code=...`), atau PIN Anda ke issue/log publik. Cukup potongan log yang
+> relevan.
+>
+> **Repo wajib private.** Workflow menampilkan URL form bertoken di log/Job
+> Summary dan menolak berjalan bila repo masih publik. Fork dari repo publik
+> tetap publik; gunakan **Use this template → Private**.
 
 ---
 
@@ -15,14 +19,18 @@ Panduan lengkap untuk masalah yang paling sering muncul saat menjalankan
 **Gejala:** tab Actions kosong, atau muncul banner "Workflows aren't being run on
 this repository".
 
-**Penyebab:** GitHub menonaktifkan workflow pada repo hasil fork.
+**Penyebab:** GitHub menonaktifkan workflow pada repo baru/private copy.
 
 **Solusi:** **Settings → Actions → General → Allow all actions and reusable
 workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 
 > Catatan: `workflow_dispatch` (tombol **Run workflow**) hanya tampil setelah
-> workflow ada di branch default. Karena workflow ini sudah ada di `main` di repo
-> asal, setelah fork + enable Actions tombol tersebut langsung tersedia.
+> workflow ada di branch default. Setelah membuat private copy + enable Actions,
+> tombol tersebut langsung tersedia.
+
+> **Kalau workflow langsung berhenti dengan pesan "Repository publik":** repo
+> masih publik. Buat private copy (**Use this template → Private**); fork dari
+> repo publik tidak bisa dijadikan private.
 
 ---
 
@@ -43,14 +51,11 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 3. **Cloudflare gagal dibuat.** Cari log:
 
    ```
-   [FAIL] Cloudflare quick tunnel tidak bisa dibuat.
+   [FAIL] Tunnel tidak bisa dibuat.
    ```
 
-   Workflow akan mencoba QUIC lalu HTTP/2. Kalau keduanya gagal:
-   - jalankan ulang workflow (cache `.deb` dipakai lagi), atau
-   - isi `crd_host_command` saat dispatch sebagai fallback. **Perhatian:** kode
-     fallback dibuat di awal run dan bisa kedaluwarsa selama instalasi; ini
-     hanya berguna kalau instalasi sudah hangat/cache.
+   Workflow akan mencoba QUIC lalu HTTP/2. Kalau keduanya gagal, jalankan ulang
+   workflow (cache `.deb` dipakai lagi).
 4. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
    URL publik akan **berubah**; URL baru dicetak di log dan Job Summary. Token
    tetap sama, tetapi URL lama tidak bisa dipakai lagi.
@@ -272,8 +277,7 @@ default:
 3. Copy **potongan** log yang relevan. **Jangan** sertakan:
    - URL form / token,
    - kode OAuth (`--code=...`),
-   - PIN,
-   - isi `crd_host_command`.
+   - PIN.
 4. Buka issue dengan template **Bug report**.
 
 ---

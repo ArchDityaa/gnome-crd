@@ -3,7 +3,7 @@ name: Cinnamon 26
 # ============================================================================
 #  RICH LINUX - CINNAMON + Chrome Remote Desktop
 # ============================================================================
-#  Menyediakan desktop Cinnamon lengkap di GitHub-hosted runner (ubuntu-26.04),
+#  Menyediakan desktop Cinnamon lengkap di GitHub-hosted runner (ubuntu-24.04),
 #  dapat diakses dari browser lewat Chrome Remote Desktop.
 #
 #  Kenapa Cinnamon:
@@ -12,11 +12,20 @@ name: Cinnamon 26
 #      sehingga varian GNOME X11 tidak bisa dipakai di sana.
 #    - Ringan, familiar, dan tetap bisa memakai tema Catppuccin (GTK + shell).
 #
-#  CARA PAKAI (dari fork Anda sendiri):
-#    1. Fork repo ini, lalu aktifkan Actions di fork
-#       (Settings > Actions > General > Allow all actions).
+#  WAJIB REPO PRIVATE:
+#    Workflow ini menampilkan URL form otorisasi yang mengandung token di log
+#    dan Job Summary. Di repo publik, siapa pun bisa membacanya. Karena itu
+#    workflow menolak berjalan bila repo masih publik.
+#
+#    Fork dari repo publik TETAP publik dan tidak bisa dijadikan private.
+#    Gunakan "Use this template" -> "Create a new repository" -> Private,
+#    atau buat repo private baru lalu push kode ini.
+#
+#  CARA PAKAI (dari private copy):
+#    1. Buat private copy (Use this template -> Private), lalu aktifkan
+#       Actions (Settings > Actions > General > Allow all actions).
 #    2. (Opsional) Set secret CRD_PIN (min. 6 digit). Default: 123456.
-#    3. Tab Actions -> workflow ini -> Run workflow (TANPA input auth).
+#    3. Tab Actions -> workflow ini -> Run workflow.
 #    4. Tunggu ~20-40 menit. Setelah desktop siap, workflow menampilkan
 #       URL form otorisasi (Cloudflare quick tunnel) di log + Job Summary.
 #    5. Buka URL itu, lalu di tab lain buka
@@ -27,20 +36,22 @@ name: Cinnamon 26
 #       https://remotedesktop.google.com/access (device "cinnamon", user
 #       "runner").
 #
-#  Input `crd_host_command` tetap ada sebagai FALLBACK opsional kalau tunnel
-#  gagal dibuat. Normalnya biarkan kosong.
-#
 #  Panduan lengkap + troubleshooting: README.md / docs/troubleshooting.md.
 #  Batas: job GitHub-hosted maksimum 6 jam, jadi sesi hidup ~6 jam per run.
 # ============================================================================
 
 on:
   workflow_dispatch:
-    inputs:
-      crd_host_command:
-        description: "OPSIONAL (fallback): paste perintah CRD. Normalnya biarkan kosong - form web muncul setelah desktop siap."
-        required: false
-        type: string
+
+# Token hanya perlu membaca repo. Jangan beri default write yang lebih luas.
+permissions:
+  contents: read
+
+# Cegah dua run desktop Cinnamon berjalan bersamaan: device CRD
+# "cinnamon" akan duplikat dan kode otorisasi saling menimpa.
+concurrency:
+  group: crd-desktop-cinnamon
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -49,8 +60,18 @@ jobs:
 
     steps:
 
+      # Guard: URL form otorisasi mengandung token. Di repo publik, log dan
+      # Job Summary bisa dibaca siapa pun, jadi hentikan sebelum ada yang bocor.
+      - name: Wajib repository private
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error title=Repository publik::Workflow ini menampilkan URL otorisasi bertoken di log. Buat private copy (Use this template -> Private), bukan fork publik."
+          exit 1
+
       - name: Checkout repository (for scripts/)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - id: dated
         run: echo "today=$(date +'%Y%m%d')" >> "$GITHUB_OUTPUT"
@@ -63,12 +84,12 @@ jobs:
       # tidak mengunduh ulang ~GB. Solusi resmi: pisah restore + save, dan
       # save pakai `if: always()` (lihat step "Save apt package cache").
       - name: Restore apt package cache (re-run cepat, tak unduh ulang ~GB)
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
-          key: apt-ubuntu-2604-cinnamon-${{ steps.dated.outputs.today }}
+          key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
           restore-keys: |
-            apt-ubuntu-2604-cinnamon-
+            apt-ubuntu-2404-cinnamon-
 
       # ============================================================
       # PREPARE SYSTEM
@@ -92,6 +113,8 @@ jobs:
       # CREATE REMOTE USER
       # ============================================================
       - name: Setup Remote User
+        env:
+          RUNNER_PASSWORD: ${{ secrets.RUNNER_PASSWORD }}
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/03-setup-remote-user.sh"
 
       # ============================================================
@@ -141,10 +164,10 @@ jobs:
       - name: Save apt package cache
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
-          key: apt-ubuntu-2604-cinnamon-${{ steps.dated.outputs.today }}
+          key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
 
 
       # ============================================================
@@ -255,8 +278,6 @@ jobs:
       # perintah yang diproses pada satu waktu. Jangan bagikan URL ini.
       # ============================================================
       - name: Authorize & Register Chrome Remote Desktop (Web UI)
-        env:
-          FALLBACK_CMD: ${{ inputs.crd_host_command }}
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/18-authorize-register-chrome-remote-desktop-web-ui.sh"
 
       # ============================================================

@@ -323,7 +323,9 @@ Di workflow, cari penanda:
   **Next/Skip** sebelum dipakai.
 - **Audio perlu diaktifkan di klien** dan volume tidak mute.
 - **Keamanan**: URL form mengandung token rahasia; PIN default sebaiknya
-  diganti. Di repo publik, log dan Job Summary terlihat publik.
+  diganti. **Repo wajib private** — di repo publik, log dan Job Summary
+  (termasuk URL bertoken) terlihat publik, sehingga workflow menolak berjalan.
+  Fork dari repo publik tetap publik; gunakan **Use this template → Private**.
 
 ---
 

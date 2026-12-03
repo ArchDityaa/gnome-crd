@@ -9,8 +9,17 @@ name: GNOME 26 + CRD (Wayland BETA)
 #             Untuk jalur X11 yang stabil, gunakan gnome24.yml (Ubuntu 24.04).
 #  Detail   : docs/wayland-crd.md
 #
-#  Cara pakai (dari fork sendiri)
-#    1. Fork repo, aktifkan Actions.
+#  WAJIB REPO PRIVATE
+#    Workflow ini menampilkan URL form otorisasi yang mengandung token di log
+#    dan Job Summary. Di repo publik, siapa pun bisa membacanya. Karena itu
+#    workflow menolak berjalan bila repo masih publik.
+#
+#    Fork dari repo publik TETAP publik dan tidak bisa dijadikan private.
+#    Gunakan "Use this template" -> "Create a new repository" -> Private,
+#    atau buat repo private baru lalu push kode ini.
+#
+#  Cara pakai (dari private copy)
+#    1. Buat private copy (Use this template -> Private), aktifkan Actions.
 #    2. (Opsional) Buat secret CRD_PIN (min. 6 digit). Default: 123456.
 #    3. Actions -> "GNOME 26 + CRD (Wayland BETA)" -> Run workflow (±20-40 menit).
 #    4. Setelah desktop siap, buka URL form otorisasi yang tampil di log
@@ -28,7 +37,6 @@ name: GNOME 26 + CRD (Wayland BETA)
 #    - Tab Summary berisi tabel status + durasi tiap step dan info akses.
 #
 #  Catatan
-#    - Input `crd_host_command` hanya fallback bila tunnel gagal dibuat.
 #    - Layar blank setelah connect: tunggu 1-2 menit lalu reconnect; watchdog
 #      me-restart host otomatis saat mendeteksi crash.
 #    - Jangan jalankan dua run bersamaan (device "gnome" bisa duplikat).
@@ -37,11 +45,15 @@ name: GNOME 26 + CRD (Wayland BETA)
 
 on:
   workflow_dispatch:
-    inputs:
-      crd_host_command:
-        description: "OPSIONAL (fallback): perintah CRD. Normalnya kosongkan - form web muncul setelah desktop siap."
-        required: false
-        type: string
+
+# Token hanya perlu membaca repo. Jangan beri default write yang lebih luas.
+permissions:
+  contents: read
+
+# Sama dengan gnome24.yml: satu device "gnome" pada satu waktu.
+concurrency:
+  group: crd-desktop-gnome
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -50,8 +62,18 @@ jobs:
 
     steps:
 
+      # Guard: URL form otorisasi mengandung token. Di repo publik, log dan
+      # Job Summary bisa dibaca siapa pun, jadi hentikan sebelum ada yang bocor.
+      - name: Wajib repository private
+        if: ${{ !github.event.repository.private }}
+        run: |
+          echo "::error title=Repository publik::Workflow ini menampilkan URL otorisasi bertoken di log. Buat private copy (Use this template -> Private), bukan fork publik."
+          exit 1
+
       - name: Checkout repository (for scripts/)
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - id: dated
         run: echo "today=$(date +'%Y%m%d')" >> "$GITHUB_OUTPUT"
@@ -69,7 +91,7 @@ jobs:
       # Cache .deb: restore di awal, save terpisah (`if: always()`) sebelum
       # step registrasi, supaya re-run setelah kegagalan tidak mengunduh ulang.
       - name: Restore apt package cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2604-${{ steps.dated.outputs.today }}
@@ -106,6 +128,8 @@ jobs:
       # 03 · REMOTE USER
       # ------------------------------------------------------------------
       - name: Setup Remote User
+        env:
+          RUNNER_PASSWORD: ${{ secrets.RUNNER_PASSWORD }}
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/04-setup-remote-user.sh"
 
       # ------------------------------------------------------------------
@@ -125,7 +149,7 @@ jobs:
       - name: Save apt package cache
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2604-${{ steps.dated.outputs.today }}
@@ -190,8 +214,6 @@ jobs:
       # diproses pada satu waktu. Jangan bagikan URL.
       # ------------------------------------------------------------------
       - name: Authorize & Register Chrome Remote Desktop (Wayland BETA)
-        env:
-          FALLBACK_CMD: ${{ inputs.crd_host_command }}
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/12-authorize-register-chrome-remote-desktop-wayland-beta.sh"
 
       # ------------------------------------------------------------------
@@ -219,7 +241,7 @@ jobs:
       - name: Upload desktop proof (artifact)
         if: always()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: desktop-proof-${{ github.run_id }}
           path: |
@@ -260,7 +282,7 @@ jobs:
       - name: Upload install logs (on failure)
         if: failure()
         continue-on-error: true
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: install-logs-${{ github.run_id }}
           path: /tmp/ci-logs/

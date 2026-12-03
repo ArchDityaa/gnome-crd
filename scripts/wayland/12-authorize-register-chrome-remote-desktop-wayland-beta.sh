@@ -140,19 +140,15 @@ register_command() {
   local cmd="$1"
   local attempt rc
   local clean
+  # Server sudah membangun ulang perintah dalam bentuk kanonik. Tetap
+  # validasi ulang di sini sebagai defense-in-depth sebelum `bash -c`.
+  local canonical_re='^DISPLAY= /opt/google/chrome-remote-desktop/start-host --code="[A-Za-z0-9._~+/%=:-]{8,2048}" --redirect-url="https://remotedesktop.google.com/_/oauthredirect"$'
 
-  # Bersihkan input dan buang --name lama; device selalu bernama "gnome".
-  clean="$(printf '%s' "$cmd" | tr -d '\r' | sed -E 's/--name=("[^"]*"|[^ ]*)//g' | sed 's/[[:space:]]*$//')"
+  clean="$(printf '%s' "$cmd" | tr -d '\r' | sed 's/[[:space:]]*$//')"
   echo "::add-mask::$clean"
 
-  if ! printf '%s' "$clean" | grep -q 'start-host'; then
-    fail "Perintah tidak mengandung 'start-host'"
-    return 1
-  fi
-  # Defense in depth: server sudah memvalidasi, tetapi perintah
-  # dieksekusi lewat `bash -c`.
-  if printf '%s' "$clean" | grep -qE '\\|\$\(|`|;|&|\||>|<'; then
-    fail "Perintah mengandung karakter yang tidak diizinkan"
+  if ! printf '%s\n' "$clean" | grep -qE "$canonical_re"; then
+    fail "Format perintah tidak valid"
     return 1
   fi
   clean="$clean --name=\"gnome\""
@@ -187,21 +183,11 @@ if [ -z "$PUBLIC_URL" ]; then
   fail "Cloudflare quick tunnel tidak dapat dibuat"
   tail -n 40 "$TUNNEL_LOG" || true
 
-  # Fallback opsional: input crd_host_command dari workflow_dispatch.
-  if [ -n "$FALLBACK_CMD" ]; then
-    info "Menggunakan crd_host_command sebagai fallback"
-    if register_command "$FALLBACK_CMD"; then
-      RESULT=success
-    fi
-  fi
-
-  if [ "$RESULT" != "success" ]; then
-    python3 "$SERVER" set-status failed \
-      "Tunnel gagal dibuat. Jalankan ulang workflow." \
-      --error "cloudflared tidak menghasilkan URL publik" || true
-    fail "Tidak ada form web maupun fallback command yang berhasil"
-    exit 1
-  fi
+  python3 "$SERVER" set-status failed \
+    "Tunnel gagal dibuat. Jalankan ulang workflow." \
+    --error "cloudflared tidak menghasilkan URL publik" || true
+  fail "Tunnel tidak dapat dibuat"
+  exit 1
 else
   announce_url "$PUBLIC_URL"
   info "Menunggu perintah dari form (maks. ${TIMEOUT_MINUTES} menit)"

@@ -14,6 +14,11 @@ echo "------------------------------------------------------------"
 
 echo -e "${C_YELLOW}[INFO] Disabling GNOME lock/suspend system-wide...${C_NC}"
 sudo mkdir -p /etc/dconf/db/local.d || true
+# Profil dconf harus membaca system-db:local (idempoten).
+sudo install -d /etc/dconf/profile
+if ! sudo grep -qs '^system-db:local' /etc/dconf/profile/user 2>/dev/null; then
+  printf 'user-db:user\nsystem-db:local\n' | sudo tee /etc/dconf/profile/user > /dev/null
+fi
 sudo install -D -m 0644 "$REPO_ROOT/assets/gnome24/dconf/99-crd-no-lock" /etc/dconf/db/local.d/99-crd-no-lock
 sudo dconf update || true
 

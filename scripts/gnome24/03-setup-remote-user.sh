@@ -18,9 +18,21 @@ sudo useradd \
   -s /bin/bash \
   runner || true
 
-echo "runner:root" | sudo chpasswd
+# Password OS tidak lagi hardcoded "root". Bila secret RUNNER_PASSWORD
+# diisi, pakai nilai itu; jika tidak, buat acak per-run dan jangan
+# tampilkan. Sesi tetap bisa `sudo` (ephemeral + akses hanya lewat CRD),
+# sehingga alur terminal tidak berubah.
+RUNNER_PASSWORD="${RUNNER_PASSWORD:-$(openssl rand -hex 16)}"
+echo "::add-mask::$RUNNER_PASSWORD"
+printf 'runner:%s\n' "$RUNNER_PASSWORD" | sudo chpasswd
 
 sudo usermod -aG sudo runner
+# sudo tanpa prompt mempertahankan `sudo safe-upgrade` meski password
+# acak. Akses root tetap terikat pada sesi CRD (Google + PIN).
+printf '%s\n' 'runner ALL=(ALL) NOPASSWD:ALL' \
+  | sudo tee /etc/sudoers.d/90-runner-nopasswd > /dev/null
+sudo chmod 0440 /etc/sudoers.d/90-runner-nopasswd
+sudo visudo -cf /etc/sudoers.d/90-runner-nopasswd > /dev/null
 
 echo -e "${C_YELLOW}[INFO] Gibah akses KVM + libvirt ke runner...${C_NC}"
 # Runner x86 ubuntu-24.04 punya /dev/kvm, tapi default-nya hanya

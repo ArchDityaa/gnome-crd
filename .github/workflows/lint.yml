@@ -21,6 +21,11 @@ on:
 permissions:
   contents: read
 
+# Push beruntun cukup menjalankan lint terbaru.
+concurrency:
+  group: lint-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   ACTIONLINT_VERSION: "1.7.12"
   ACTIONLINT_SHA256: "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
@@ -33,7 +38,9 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Install shellcheck + yamllint
         run: |
@@ -67,6 +74,17 @@ jobs:
           while IFS= read -r -d '' f; do
             bash -n "$f"
           done < <(find scripts assets -name '*.sh' -print0)
+
+      - name: python syntax
+        run: |
+          python3 -m py_compile \
+            scripts/crd-web-auth.py \
+            scripts/wayland/brightness.py \
+            scripts/wayland/proof-pipewire.py \
+            scripts/wayland/publish-summary.py
+
+      - name: python unit tests
+        run: python3 -m unittest discover -s tests -v
 
       - name: shellcheck
         run: |

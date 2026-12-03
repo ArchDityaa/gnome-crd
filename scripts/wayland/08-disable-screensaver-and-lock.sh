@@ -17,6 +17,7 @@ sudo install -D -m 0644 "$REPO_ROOT/assets/wayland/dconf/99-crd-no-lock" /etc/dc
 # [schema:ubuntu] tidak berlaku dan wallpaper jatuh ke adwaita-*.jxl
 # (tidak terpasang) -> layar biru solid. Karena itu wallpaper + tema
 # di-set eksplisit lewat dconf, dengan primary-color aubergine sebagai fallback.
+sudo install -d /etc/dconf/profile
 if ! sudo grep -qs '^system-db:local' /etc/dconf/profile/user 2>/dev/null; then
   printf 'user-db:user\nsystem-db:local\n' | sudo tee /etc/dconf/profile/user > /dev/null
 fi

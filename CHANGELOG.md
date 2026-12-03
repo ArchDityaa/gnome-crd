@@ -70,6 +70,26 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Keamanan:** workflow kini **menolak berjalan di repo publik**. URL form
+  otorisasi mengandung token dan ditampilkan di log/Job Summary, jadi repo
+  wajib private. Dokumentasi menjelaskan bahwa fork dari repo publik tetap
+  publik; gunakan **Use this template → Private**.
+- **Keamanan:** `normalize_command()` di `scripts/crd-web-auth.py` tidak lagi
+  memakai blocklist. Perintah dibangun ulang dari nilai `--code` yang
+  divalidasi allowlist; `#`, metakarakter shell, `--redirect-url` palsu, dan
+  argumen asing ditolak. Unit test ditambahkan di `tests/test_crd_web_auth.py`
+  dan dijalankan di CI.
+- **Keamanan:** password OS `runner` tidak lagi hardcoded `root`; dibuat acak
+  per run (atau dari secret opsional `RUNNER_PASSWORD`) dengan sudo NOPASSWD.
+- **Keamanan:** fallback `crd_host_command` dihapus dari ketiga workflow dan
+  wrapper otorisasi.
+- **Keamanan:** `.github/workflows/sshx.yml` (terminal publik 6 jam +
+  `curl | sh`) dihapus.
+- CI: `permissions: contents: read`, `concurrency`, `persist-credentials:
+  false`, dan action di-pin ke commit SHA di ketiga workflow desktop + lint.
+- `scripts/{gnome24,cinnamon}/11-disable-screensaver-and-lock.sh` dan
+  `scripts/wayland/08-...` membuat `/etc/dconf/profile` sebelum menulis profil
+  (memperbaiki kegagalan `tee: No such file or directory` di Cinnamon).
 - Refactor workflow menjadi modular: seluruh blok `run:` dan heredoc statis
   dipindahkan ke `scripts/<workflow>/` dan `assets/<workflow>/`. Ukuran YAML
   turun drastis — `gnome24.yml` 1.674 → 279 baris, `cinnamon.yml` 1.685 → 272,
