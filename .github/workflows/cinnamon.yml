@@ -69,7 +69,7 @@ jobs:
           exit 1
 
       - name: Checkout repository (for scripts/)
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -84,7 +84,7 @@ jobs:
       # tidak mengunduh ulang ~GB. Solusi resmi: pisah restore + save, dan
       # save pakai `if: always()` (lihat step "Save apt package cache").
       - name: Restore apt package cache (re-run cepat, tak unduh ulang ~GB)
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
@@ -164,7 +164,7 @@ jobs:
       - name: Save apt package cache
         if: always()
         continue-on-error: true
-        uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/apt-archives
           key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
