@@ -142,19 +142,15 @@ register_command() {
   local cmd="$1"
   local attempt rc
   local clean
+  # Server sudah membangun ulang perintah dalam bentuk kanonik. Tetap
+  # validasi ulang di sini sebagai defense-in-depth sebelum `bash -c`.
+  local canonical_re='^DISPLAY= /opt/google/chrome-remote-desktop/start-host --code="[A-Za-z0-9._~+/%=:-]{8,2048}" --redirect-url="https://remotedesktop.google.com/_/oauthredirect"$'
 
-  # Bersihkan input + buang --name lama; device selalu dinamai "gnome".
-  clean="$(printf '%s' "$cmd" | tr -d '\r' | sed -E 's/--name=("[^"]*"|[^ ]*)//g' | sed 's/[[:space:]]*$//')"
+  clean="$(printf '%s' "$cmd" | tr -d '\r' | sed 's/[[:space:]]*$//')"
   echo "::add-mask::$clean"
 
-  if ! printf '%s' "$clean" | grep -q 'start-host'; then
-    echo -e "${C_RED}[FAIL] Perintah tidak mengandung 'start-host'.${C_NC}"
-    return 1
-  fi
-  # Defense in depth: server sudah memvalidasi, tapi jangan percaya
-  # mentah-mentah karena perintah dieksekusi lewat `bash -c`.
-  if printf '%s' "$clean" | grep -qE '\\|\$\(|`|;|&|\||>|<'; then
-    echo -e "${C_RED}[FAIL] Perintah mengandung karakter berbahaya.${C_NC}"
+  if ! printf '%s\n' "$clean" | grep -qE "$canonical_re"; then
+    echo -e "${C_RED}[FAIL] Format perintah tidak valid.${C_NC}"
     return 1
   fi
   clean="$clean --name=\"gnome\""
@@ -191,21 +187,11 @@ if [ -z "$PUBLIC_URL" ]; then
   echo -e "${C_RED}[FAIL] Cloudflare quick tunnel tidak bisa dibuat.${C_NC}"
   tail -n 40 "$TUNNEL_LOG" || true
 
-  # Fallback opsional: input crd_host_command dari workflow_dispatch.
-  if [ -n "$FALLBACK_CMD" ]; then
-    echo -e "${C_YELLOW}[INFO] Memakai crd_host_command dari workflow_dispatch sebagai fallback.${C_NC}"
-    if register_command "$FALLBACK_CMD"; then
-      RESULT=success
-    fi
-  fi
-
-  if [ "$RESULT" != "success" ]; then
-    python3 "$SERVER" set-status failed \
-      "Tunnel gagal dibuat. Jalankan ulang workflow." \
-      --error "cloudflared tidak menghasilkan URL publik" || true
-    echo -e "${C_RED}[FAIL] Tidak ada form web maupun fallback command yang berhasil.${C_NC}"
-    exit 1
-  fi
+  python3 "$SERVER" set-status failed \
+    "Tunnel gagal dibuat. Jalankan ulang workflow." \
+    --error "cloudflared tidak menghasilkan URL publik" || true
+  echo -e "${C_RED}[FAIL] Tunnel tidak bisa dibuat.${C_NC}"
+  exit 1
 else
   announce_url "$PUBLIC_URL"
 
