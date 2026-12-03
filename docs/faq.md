@@ -5,8 +5,14 @@
 Ya. Runner **publik** GitHub Actions tidak memakai kuota menit — gratis dan tidak
 terbatas. Yang Anda pakai adalah VM GitHub selama maksimal **6 jam per run**.
 
-Kalau fork Anda **private**, run akan memakai kuota menit gratis akun Anda
-(2.000 menit/bulan untuk akun gratis) sehingga lebih cepat habis.
+> **Repo wajib private.** Workflow menampilkan URL form otorisasi bertoken di
+> log/Job Summary, jadi workflow menolak berjalan bila repo masih publik. Fork
+> dari repo publik tetap publik; gunakan **Use this template → Private**, bukan
+> fork.
+
+Kalau repo **private** Anda, run akan memakai kuota menit gratis akun Anda
+(2.000 menit/bulan untuk akun gratis) sehingga lebih cepat habis. Satu run 6 jam
+= 360 menit, jadi sekitar 5–6 run per bulan.
 
 ## Berapa lama sesi bisa hidup?
 
@@ -37,9 +43,10 @@ Struktur ini memudahkan penambahan desktop environment lain nanti.
 
 ## Bisa install software sendiri di dalam sesi?
 
-Bisa. Anda punya akses `sudo` penuh sebagai user `runner` (password: `root`).
-Install lewat `apt`, `snap` tidak tersedia (sengaja dihapus), atau pakai
-AppImage/Flatpak manual.
+Bisa. Anda punya akses `sudo` penuh sebagai user `runner` (sudo tanpa password).
+Password OS dibuat acak per run dan tidak ditampilkan, tetapi `sudo` tetap
+bekerja lewat aturan NOPASSWD. Install lewat `apt`, `snap` tidak tersedia
+(sengaja dihapus), atau pakai AppImage/Flatpak manual.
 
 ## Kenapa `snap` tidak ada?
 
@@ -130,9 +137,13 @@ Tetap ada risiko: **siapa pun yang melihat URL itu selama window 30 menit bisa
 mengirim perintah**. Di repo **publik**, URL terlihat di log dan Job Summary
 selama run. Karena itu:
 
+- **repo wajib private** — workflow menolak berjalan di repo publik,
 - jangan bagikan URL form,
-- tutup tab setelah selesai,
-- kalau repo Anda publik dan ini sensitif, gunakan **fork private**.
+- tutup tab setelah selesai.
+
+Fork dari repo publik tetap publik dan tidak bisa dijadikan private. Gunakan
+**Use this template → Create a new repository → Private**, atau buat repo
+private baru lalu push kode ini.
 
 Akses CRD tetap memerlukan login akun Google Anda **dan** PIN.
 
@@ -156,10 +167,18 @@ mode native driver grafis `dummy` pada sesi CRD headless. Mode ini dipilih agar
 stabil dan tahan saat shell di-reload. Ubah lewat **Settings → Displays** untuk
 kebutuhan sementara. Workflow Wayland BETA berbeda: virtual monitor 1920x1080.
 
-## Bagaimana memperbarui fork saya dengan perbaikan terbaru?
+## Bagaimana memperbarui private copy saya dengan perbaikan terbaru?
 
-Di halaman repo fork Anda, klik **Sync fork → Update branch**. Perubahan pada
-`.github/workflows/` dan `scripts/` akan ikut tersinkron.
+Private copy tidak menerima update otomatis. Tarik perubahan dari repo sumber
+secara manual, misalnya:
+
+```bash
+git remote add upstream https://github.com/ArchDityaa/gnome-crd.git
+git fetch upstream
+git merge upstream/main
+```
+
+Perubahan pada `.github/workflows/` dan `scripts/` akan ikut masuk.
 
 ## Kenapa build pertama lama?
 

@@ -13,8 +13,18 @@
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome">
 </p>
 
-Run a **full GNOME desktop** in the cloud, for free, just by **forking this repo**.
+Run a **full GNOME desktop** in the cloud, for free, just by making a **private copy of this repo**.
 Connect from your browser via Chrome Remote Desktop — nothing to install locally.
+
+> [!IMPORTANT]
+> **The repository must be private.** The workflow prints an authorization form
+> URL containing a token to the logs and Job Summary. On a public repo, anyone
+> can read it. The workflow **refuses to run** while the repo is public.
+>
+> **Forks of public repos stay public** and cannot be made private. Use
+> **Use this template → Create a new repository → Private**, or create a new
+> private repo and push this code into it. See
+> [Why must it be private?](#why-must-it-be-private).
 
 [Versi Bahasa Indonesia →](README.md)
 
@@ -25,6 +35,7 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 ## Table of Contents
 
+- [Why must it be private?](#why-must-it-be-private)
 - [Good for](#good-for)
 - [At a glance](#at-a-glance)
 - [What you get](#what-you-get)
@@ -39,6 +50,31 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 - [Contributing](#contributing)
 - [Credits](#credits)
 - [Developer](#developer)
+
+---
+
+## Why must it be private?
+
+When the desktop is ready, the workflow exposes a Chrome Remote Desktop
+authorization form through a Cloudflare quick tunnel. The form URL contains a
+**random 128-bit token** that acts as a temporary credential (~30 minutes).
+Anyone who opens that URL can submit a registration command to your desktop.
+
+The URL is intentionally printed to the **Actions log** and **Job Summary** so
+you can open it. On a public repo, both are readable by anyone — including that
+tokenized URL. That is why the workflow refuses to run on a public repo.
+
+**A fork cannot be made private.** Per
+[GitHub's documentation](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks),
+a fork inherits the parent's visibility: a fork of a public repo is always
+public. Use one of these instead:
+
+1. **Use this template → Create a new repository → Private** (easiest; enable
+   *Template repository* in this repo's Settings first), or
+2. Create a new private repo, then push/import this code into it.
+
+> Private-repo logs are still sensitive. Do not share logs, artifacts, or the
+> Job Summary containing the form URL. Close the form tab when done.
 
 ---
 
@@ -156,24 +192,28 @@ No credit card, no server, no self-hosted runner.
 
 ## Usage (5 steps)
 
-### 1. Fork this repository
+### 1. Create a private copy
 
-Click **Fork** (top right) → **Create fork**.
+Click **Use this template** → **Create a new repository** → choose **Private**.
+Do not use the **Fork** button: a fork of a public repo stays public and cannot
+be changed to private.
 
-### 2. Enable Actions on your fork
+Alternative: create an empty private repo, then push/import this code into it.
 
-**This is the step people most often miss.** GitHub disables workflows on forks.
+### 2. Enable Actions on your private copy
+
+**This is the step people most often miss.** GitHub may disable workflows on a
+new repo.
 
 > **Settings** → **Actions** → **General** → select **Allow all actions and
 > reusable workflows** → **Save**.
 
 ### 3. Run the workflow (no auth input)
 
-1. Open the **Actions** tab in your fork.
+1. Open the **Actions** tab in your private repo.
 2. Select **GNOME 24.04** (or **GNOME 26 + CRD (Wayland BETA)**) or **Cinnamon 26** in the left sidebar.
 3. Click **Run workflow** (top right).
-4. Leave **crd_host_command** **empty** — it is only a fallback.
-5. Click the green **Run workflow**.
+4. Click the green **Run workflow**.
 
 **Optional — change the PIN:** add a `CRD_PIN` secret under
 **Settings → Secrets and variables → Actions → New repository secret**
@@ -233,7 +273,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 
 | | |
 |---|---|
-| **User** | `runner` (password: `root`) |
+| **User** | `runner` (passwordless sudo; random OS password per run) |
 | **PIN** | `123456` (or your `CRD_PIN` secret) |
 | **Device** | `gnome` / `cinnamon` (depending on the workflow) |
 | **Duration** | up to ~6 hours, then the VM is shut down automatically |
@@ -275,9 +315,11 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 > The authorization form URL contains a **random 128-bit token** that acts as a
 > temporary credential for about 30 minutes. Anyone who opens that URL during
 > the 30-minute window can submit a registration command. **Do not share the
-> URL**, and close the form tab when done. If you are using a **public repo**,
-> logs and the **Job Summary** are also visible to anyone while the run is active.
-> If that is a concern, use a **private fork**.
+> URL**, and close the form tab when done.
+>
+> The repo **must be private**. A fork of a public repo stays public, so the URL
+> in the logs/Job Summary would be readable by anyone. The workflow refuses to
+> run on a public repo; use **Use this template → Private**, not a fork.
 
 ## Limitations & important notes
 
@@ -298,16 +340,15 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   - The form URL contains a **random 128-bit token**. Anyone who opens that URL
     during the 30-minute window can submit a registration command. **Do not
     share the URL**, and close the form tab when done.
-  - On a **public** repo, logs and the **Job Summary** are also visible to
-    anyone while the run is active. If that is a concern, use a **private fork**.
+  - The repo **must be private**. A fork of a public repo stays public, so logs
+    and the **Job Summary** (including the tokenized URL) are readable by
+    anyone. The workflow refuses to run on a public repo.
   - The OAuth code (`--code=...`) is still **single-use**. It is created after
     the desktop is ready, so it won't expire during installation.
-  - `crd_host_command` is an **optional fallback**. If you fill it at the start,
-    the code may expire before registration; prefer the web form.
   - Change the default PIN `123456`. CRD access still requires your Google
     login, but a strong PIN is recommended.
-- **Staying up to date:** forks don't auto-update. Use GitHub's **Sync fork**
-  button to pull the latest fixes.
+- **Staying up to date:** a private copy does not auto-update. Pull changes from
+  the source repo manually (`git pull` / re-import) to get the latest fixes.
 
 ---
 
@@ -315,8 +356,9 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 
 | Problem | Cause & fix |
 |---|---|
-| Workflow missing from the Actions tab | Actions not enabled on the fork → **Settings → Actions → General → Allow all actions**. |
-| Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Cloudflare quick tunnel tidak bisa dibuat`, re-run the workflow (the `.deb` cache is reused), or re-run with `crd_host_command` filled as a fallback using a fresh code. |
+| Workflow missing from the Actions tab | Actions not enabled → **Settings → Actions → General → Allow all actions**. |
+| Workflow stops with "Repository publik" | The repo is still public. Create a private copy (**Use this template → Private**); a public fork cannot be made private. |
+| Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Tunnel tidak bisa dibuat`, re-run the workflow (the `.deb` cache is reused). |
 | Cloudflare 1033/502 on the form page | The tunnel is warming up. Wait ~15 seconds and refresh. If it still fails, wait for a new URL in the log (the workflow restarts the tunnel automatically). |
 | Registration through the form fails | The OAuth code expired or was already used. Get a **fresh** command at <https://remotedesktop.google.com/headless>, then submit it again in the same form. No re-run needed while the 30-minute window is open. |
 | The 30-minute window expired | The workflow stops. Re-run it; the `.deb` cache makes installation much faster. |
