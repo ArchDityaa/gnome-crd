@@ -8,3 +8,15 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "ci"
+    labels:
+      - "dependencies"
+      - "github_actions"
+    # Minor/patch digabung jadi satu PR agar tidak membanjiri daftar PR.
+    # Update major tetap terpisah karena bisa breaking.
+    groups:
+      github-actions-minor:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
