@@ -16,10 +16,34 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 | Commit | [`31c0baa`](https://github.com/ArchDityaa/gnome-crd/commit/31c0baa) |
 | Tanggal uji | 7 November 2026, 20:50 WIB |
 | Device CRD | `gnome` |
+| Runner | `ubuntu-26.04` |
 
 ---
 
-## 1. Ringkasan hasil
+## 1. PENTING: Repo wajib private
+
+Workflow ini menampilkan **URL form otorisasi yang berisi token rahasia** di log
+dan Job Summary (via Cloudflare quick tunnel). Di repo publik, siapa pun yang
+milik link repo bisa membaca log tersebut — termasuk token yang memungkinkan
+pengambilalihan sesi CRD. Karena itu:
+
+- Workflow **menolak berjalan** bila `github.event.repository.private` adalah
+  `false` (step pertama: `Wajib repository private`).
+- **Jangan fork** repo publik untuk menjalankan ini — fork dari repo publik
+  **tetap publik** dan tidak bisa diubah jadi private.
+- Gunakan **Use this template → Create a new repository → Private**, lalu
+  push/kodekan isi repo ini ke private copy baru.
+- Aktifkan **Actions** di private copy, lalu jalankan workflow
+  **GNOME 26 + CRD (Wayland BETA)**.
+
+PIN CRD tetap default `123456`; opsional Anda dapat menggunakannya kembali
+melalui secret GitHub `CRD_PIN` (min. 6 digit). Password OS `runner` diacak
+per run (bisa dioverride dengan secret `RUNNER_PASSWORD`) dan `sudo` dikonfigurasi
+NOPASSWD untuk `safe-upgrade`.
+
+---
+
+## 2. Ringkasan hasil
 
 | Aspek | Hasil | Catatan |
 |---|---|---|
@@ -32,6 +56,7 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 | Animasi | Aktif dan mulus | `global.force_animations`, `slow_down_factor=2.5` |
 | Tampilan | Ubuntu dark | Wallpaper `ubuntu-wallpaper-d.png`, ikon/kursor Yaru, font Ubuntu Sans |
 | Runner | `ubuntu-26.04` | Ubuntu 26.04.1 LTS (Resolute Raccoon) |
+| Batas waktu job | 360 menit (±6 jam) | Instance sekali pakai per run |
 
 **Versi lingkungan uji:**
 
@@ -47,6 +72,17 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 > sesi uji di atas. CRD memilih codec/frame rate secara adaptif; jaringan,
 > perangkat klien, dan beban CPU runner dapat mengubah hasilnya.
 
+**Action yang dipakai (pinned ke commit SHA):**
+
+| Action | Versi | SHA |
+|---|---|---|
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/cache/restore` | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `actions/cache/save` | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+
+Pinning ke SHA mencegah supply-chain attack melalui tag yang bisa digeser.
+
 **Tuning performa runner (step *System Performance Tuning*):** setelah
 `Prepare System`, workflow menerapkan `sysctl` live — `vm.swappiness=10`,
 `vm.vfs_cache_pressure=50`, `vm.dirty_background_ratio=5`, `vm.dirty_ratio=10`,
@@ -61,7 +97,7 @@ parameter dan cara revert: **[performance.md](performance.md)**.
 
 ---
 
-## 2. Bukti
+## 3. Bukti
 
 Frame berikut direkam otomatis oleh workflow (step *Capture desktop proof*)
 tepat setelah verifikasi, melalui `org.gnome.Shell.Screencast` — jalur terpisah
@@ -79,11 +115,12 @@ Bukti pendukung:
   `[OK] Wallpaper + tampilan default Ubuntu`, dan `[HEARTBEAT]` keep-alive.
 
 > Artifact GitHub hanya disimpan 3 hari; gambar di atas sudah dikomit agar bukti
-> tetap ada.
+> tetap ada. Untuk mencari run terbaru: Actions → "GNOME 26 + CRD (Wayland BETA)"
+> → pilih run terakhir.
 
 ---
 
-## 3. Arsitektur
+## 4. Arsitektur
 
 ```mermaid
 flowchart LR
@@ -114,9 +151,9 @@ Alur singkat:
 
 ---
 
-## 4. Apa yang membuat ini berhasil
+## 5. Apa yang membuat ini berhasil
 
-### 4.1 Mode Wayland CRD
+### 5.1 Mode Wayland CRD
 
 Ubuntu 26.04/GNOME 50 tidak lagi menyediakan sesi X11. Workflow karena itu
 memakai mode Wayland eksperimental CRD:
@@ -129,7 +166,7 @@ CRD memanggil `gnome-session`, menunggu socket Wayland aktif, lalu menyalakan
 host-nya. Wrapper `/usr/local/bin/gnome-session` memastikan sesi `ubuntu`
 dipakai (bukan `gnome` yang tidak punya mode shell di Ubuntu 26.04).
 
-### 4.2 Converter video PipeWire
+### 5.2 Converter video PipeWire
 
 Instance PipeWire milik CRD (`crd_audio`) pada awalnya hanya memetakan
 `audio.convert` di `context.spa-libs`. Akibatnya, ketika format video Mutter dan
@@ -148,7 +185,7 @@ video.convert.* = videoconvert/libspa-videoconvert
 Dengan converter tersedia, PipeWire dapat menyisipkan adapter dan negosiasi
 video tidak lagi gagal.
 
-### 4.3 Tampilan Ubuntu eksplisit lewat dconf
+### 5.3 Tampilan Ubuntu eksplisit lewat dconf
 
 CRD memaksa `XDG_CURRENT_DESKTOP=GNOME` untuk sesi GNOME Wayland. Artinya
 override Ubuntu (`[org.gnome.desktop.background:ubuntu]` dan
@@ -168,7 +205,7 @@ Workflow menulis `/etc/dconf/db/local.d/96-crd-ubuntu-look`:
 Ditambah `97-crd-dark-mode` untuk `color-scheme='prefer-dark'` dan
 `gtk-theme='Yaru-dark'`.
 
-### 4.4 Animasi di software rendering
+### 5.4 Animasi di software rendering
 
 Mutter mendeteksi rendering software (llvmpipe) dan menonaktifkan animasi.
 Workflow memasang ekstensi `force-animations@software-rendering` yang menyetel
@@ -176,7 +213,7 @@ Workflow memasang ekstensi `force-animations@software-rendering` yang menyetel
 `slow_down_factor=2.5`. Hasilnya animasi overview/minimize/workspace tetap
 berjalan mulus walau tanpa GPU.
 
-### 4.5 Watchdog crash EI
+### 5.5 Watchdog crash EI
 
 Chrome Remote Desktop dapat mati dengan fatal error bila sesi EI Mutter hilang:
 
@@ -191,7 +228,7 @@ dump baru, workflow mencatat insiden dan me-restart
 `chrome-remote-desktop@runner` (maksimal sekali per 2 menit), sehingga capture
 bisa pulih tanpa re-run.
 
-### 4.6 Verifikasi yang tidak menipu
+### 5.6 Verifikasi yang tidak menipu
 
 Step *Verify Installation* memeriksa hal yang benar-benar dikontrol workflow:
 
@@ -206,7 +243,7 @@ bukan indikator wallpaper.
 
 ---
 
-## 5. Video, codec, dan performa
+## 6. Video, codec, dan performa
 
 - **AV1**: CRD/WebRTC menegosiasikan codec terbaik yang didukung kedua sisi.
   Pada sesi uji, klien memakai AV1. Bila klien/CPU tidak mendukung AV1, CRD akan
@@ -227,7 +264,7 @@ banyak aplikasi berat di sesi.
 
 ---
 
-## 6. Audio
+## 7. Audio
 
 Audio memakai instance PipeWire milik CRD, terpisah dari PipeWire sistem:
 
@@ -272,14 +309,17 @@ Jika belum terdengar:
 
 ---
 
-## 7. Cara menjalankan & memverifikasi
+## 8. Cara menjalankan & memverifikasi
 
-1. Jalankan workflow **GNOME 26 + CRD (Wayland BETA)** seperti biasa
-   (lihat [README](../README.md#cara-pakai-5-langkah)).
-2. Authorize lewat form web, lalu connect ke device `gnome`.
-3. Setelah `[OK] CHROME REMOTE DESKTOP READY`, **tunggu ±1–2 menit** sebelum
+1. Buat **private copy** via **Use this template → Private** (bukan fork), lalu
+   aktifkan **Actions**.
+2. (Opsional) Tambah secret `CRD_PIN` (min. 6 digit) dan/atau `RUNNER_PASSWORD`
+   di Settings → Secrets and variables → Actions.
+3. Jalankan workflow **GNOME 26 + CRD (Wayland BETA)** (±20–40 menit).
+4. Authorize lewat form web, lalu connect ke device `gnome`.
+5. Setelah `[OK] CHROME REMOTE DESKTOP READY`, tunggu ±1–2 menit sebelum
    connect pertama agar host/EI dan PipeWire settle.
-4. Jika layar sempat blank, tunggu 1–2 menit lalu reconnect — watchdog akan
+6. Jika layar sempat blank, tunggu 1–2 menit lalu reconnect — watchdog akan
    me-restart host bila terdeteksi crash.
 
 Verifikasi di dalam sesi:
@@ -303,7 +343,100 @@ Di workflow, cari penanda:
 
 ---
 
-## 8. Batasan & known issues
+## 9. Troubleshooting Wayland
+
+### 9.1 Workflow gagal pada step "Wajib repository private"
+
+**Penyebab:** Repo masih publik. URL form otorisasi berisi token dan tidak boleh
+terbuka publik.
+
+**Solusi:** Buat private copy via **Use this template → Private** (bukan fork),
+lalu jalankan ulang workflow di private copy tersebut.
+
+### 9.2 Wayland socket tidak muncul / `WAYLAND_DISPLAY` kosong
+
+CRD menunggu socket Wayland aktif sebelum host dijalankan. Bila socket tidak
+muncul dalam ~90 detik, compositr GNOME headless gagal start.
+
+**Cek di dalam sesi (jika bisa connect):**
+
+```bash
+systemctl --user show-environment | grep WAYLAND_DISPLAY
+ls -S /run/user/$(id -u runner) | grep wayland
+```
+
+**Solusi:**
+
+1. Pastikan file override `10-headless-beta.conf` memakai
+   `--virtual-monitor 1920x1080` (bukan `1280x720`).
+2. Cek log shell: `journalctl --user -u org.gnome.Shell@ubuntu.service -n 100`.
+3. Jika sessi baru dan dialog Welcome masih menyala, tunggu 1–2 menit lalu
+   reconnect.
+
+### 9.3 CRD host FATAL: EI session hilang
+
+Sesi EI Mutter hilang (mis. setelah client disconnect) dapat menyebabkan host
+CRD mati dengan fatal error. Workflow memantau crash dump dan me-restart
+`chrome-remote-desktop@runner` otomatis (maks 1x per 2 menit).
+
+**Recovery manual:**
+
+```bash
+sudo systemctl restart chrome-remote-desktop@runner
+```
+
+Lalu tunggu 1–2 menit dan reconnect lewat klien CRD. Jika masih gagal, jalankan
+ulang workflow.
+
+### 9.4 PipeWire: "no more input formats"
+
+Beberapa consumer CRD gagal karena format video Mutter dan consumer tidak
+cocok. Workflow sudah menambahkan mapping `video.convert` ke template CRD.
+
+**Cek di dalam sesi:**
+
+```bash
+pw-link -l | grep chrome_remote_desktop_session
+```
+
+Jika link tidak ada atau error, pastikan template CRD sudah dimuat ulang:
+`sudo systemctl restart chrome-remote-desktop@runner`.
+
+### 9.5 AV1 tidak ternegosiasi / fps turun
+
+CRD menegosiasikan codec secara adaptif. Bila klien atau CPU tidak mendukung
+AV1, codec lain (VP8/VP9/H.264) akan dipakai.
+
+**Tips:** gunakan jaringan kabel/5G stabil, tutup tab berat di klien, pastikan
+hardware acceleration browser aktif, dan hindari banyak aplikasi berat di sesi.
+
+### 9.6 Audio tidak terdengar di Wayland
+
+Lihat bagian **7. Audio** dan [troubleshooting #16](troubleshooting.md#16-audio-tidak-terdengar-di-wayland).
+
+Pastikan sink default adalah `chrome_remote_desktop_session` dan audio tidak
+mute di klien CRD.
+
+### 9.7 Layar blank setelah connect
+
+Normal pada sesi baru. Tunggu 1–2 menit agar host/EI/PipeWire settle, lalu
+reconnect. Watchdog akan me-restart host otomatis saat mendeteksi crash.
+
+### 9.8 Device "gnome" duplikat
+
+Workflow menggunakan concurrency group `crd-desktop-gnome` dengan
+`cancel-in-progress: false`, tetapi **jangan jalankan dua run secara
+bersamaan** — device CRD "gnome" bisa duplikat dan kode otorisasi saling
+menimpa. Jalankan satu run pada satu waktu.
+
+### 9.9 Batas 6 jam per run
+
+Runner GitHub-hosted memiliki batas job 360 menit. Sesi CRD hidup ±6 jam per
+run, lalu job berakhir. Untuk sesi lebih lama, jalankan ulang workflow.
+
+---
+
+## 10. Batasan & known issues
 
 - **Mode Wayland CRD masih eksperimental upstream.** Perilaku bisa berubah
   antar versi CRD/Mutter/PipeWire.
@@ -329,14 +462,31 @@ Di workflow, cari penanda:
 
 ---
 
-## 9. Referensi
+## 11. Catatan pengembangan
+
+- Refactor besar `scripts/lib/` (dedup logika auth/keep-alive/healthcheck dari
+  PR #7) **belum di-merge** karena bagiannya masih memakai blocklist lama dan
+  `FALLBACK_CMD`, yang akan meregresi hardening keamanan. Pekerjaan ini
+  tertunda di **issue #15**. Jika Anda ingin melanjutkannya, rebase ke `main`
+  terbaru dan pastikan `scripts/lib/authorize-register.sh` memakai validasi
+  kanonikan (hanya ambil `--code`, validasi allowlist, bangun ulang perintah),
+  bukan blocklist, dan jangan menyisakan `FALLBACK_CMD` / `crd_host_command`.
+- Perubahan resolusi Wayland (`1280x720` → `1920x1080`) dan `artifacts/` di
+  `.gitignore` sudah di-merge lewat PR #14.
+- Action pinning (checkout v7, cache v6.1, upload-artifact v7.0.2) sudah
+  di-merge lewat PR #10–#13. Jangan mengganti dengan tag yang tidak di-pin.
+
+---
+
+## 12. Referensi
 
 - Chrome Remote Desktop — <https://remotedesktop.google.com/access>
-- Mutter issue “PipeWire screencast: no more input formats” —
+- Mutter issue "PipeWire screencast: no more input formats" —
   <https://gitlab.gnome.org/GNOME/mutter/-/work_items/4759>
 - PipeWire — <https://pipewire.org/>
+- Issue refactor `scripts/lib/` (tertunda) — #15
 - Dokumentasi internal: [FAQ](faq.md), [Troubleshooting](troubleshooting.md),
-  [Adding screenshots](adding-screenshots.md)
+  [Performance](performance.md), [Adding screenshots](adding-screenshots.md)
 
 ---
 
@@ -349,11 +499,30 @@ usable through Chrome Remote Desktop 157 with AV1 video at ~60 fps, PipeWire
 audio, working input via Mutter RemoteDesktop/EI, and smooth animations on
 software rendering.
 
+**IMPORTANT: Private repository required.** This workflow displays authorization
+URLs containing secret tokens in logs and Job Summary. It refuses to run on a
+public repository. Do not fork a public repo (forks stay public). Use
+**Use this template → Create a new repository → Private**, then run the
+**GNOME 26 + CRD (Wayland BETA)** workflow from your private copy.
+
+**Actions pinned to commit SHA:**
+
+| Action | Version | SHA |
+|---|---|---|
+| `actions/checkout` | v7.0.1 | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| `actions/cache/restore` | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `actions/cache/save` | v6.1.0 | `55cc8345863c7cc4c66a329aec7e433d2d1c52a9` |
+| `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+
 Key pieces: `CHROME_REMOTE_DESKTOP_USE_WAYLAND=GNOME`, a headless
 `gnome-shell --virtual-monitor 1920x1080`, the CRD PipeWire instance with a
 `video.convert` mapping, explicit Ubuntu look via dconf (because CRD forces
 `XDG_CURRENT_DESKTOP=GNOME`), the `force-animations@software-rendering`
 extension, and a crash watchdog for the upstream EI reconnect bug.
+
+**Wayland troubleshooting** is in section 9: private-repo guard, missing
+Wayland socket, EI session crash, PipeWire format negotiation, AV1/fps, audio,
+blank screen, duplicate `gnome` device, and 6-hour job limit.
 
 Caveats: CRD's Wayland mode is still experimental upstream; AV1/60 fps are
 adaptive and depend on the client and network; the session is limited to six
