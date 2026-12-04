@@ -20,26 +20,30 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 
 ---
 
-## 1. PENTING: Repo wajib private
+## 1. PENTING: Visibilitas repo — private disarankan, publik dengan konfirmasi
 
 Workflow ini menampilkan **URL form otorisasi yang berisi token rahasia** di log
 dan Job Summary (via Cloudflare quick tunnel). Di repo publik, siapa pun yang
 milik link repo bisa membaca log tersebut — termasuk token yang memungkinkan
 pengambilalihan sesi CRD. Karena itu:
 
-- Workflow **menolak berjalan** bila `github.event.repository.private` adalah
-  `false` (step pertama: `Wajib repository private`).
-- **Jangan fork** repo publik untuk menjalankan ini — fork dari repo publik
-  **tetap publik** dan tidak bisa diubah jadi private.
-- Gunakan **Use this template → Create a new repository → Private**, lalu
-  push/kodekan isi repo ini ke private copy baru.
-- Aktifkan **Actions** di private copy, lalu jalankan workflow
-  **GNOME 26 + CRD (Wayland BETA)**.
+- **Repo private** tetap jalur yang disarankan (aman): workflow langsung
+  berjalan.
+- **Repo publik** diizinkan hanya setelah konfirmasi eksplisit: centang input
+  **`confirm_public`** pada form *Run workflow* (step pertama:
+  `Wajib konfirmasi risiko mode publik`). Mitigasi otomatis aktif — window
+  otorisasi dipangkas 30 → 10 menit, PIN default `123456` **ditolak** (wajib
+  secret `CRD_PIN`), submit di-rate-limit dan dibatasi 3x per run, serta banner
+  risiko tampil di halaman form. **Risiko pembajakan sesi tetap ada dan Anda
+  yang menanggungnya.**
+- Untuk jalur aman, gunakan **Use this template → Create a new repository →
+  Private** (bukan fork — fork dari repo publik tetap publik), aktifkan
+  **Actions**, lalu jalankan workflow **GNOME 26 + CRD (Wayland BETA)**.
 
-PIN CRD tetap default `123456`; opsional Anda dapat menggunakannya kembali
-melalui secret GitHub `CRD_PIN` (min. 6 digit). Password OS `runner` diacak
-per run (bisa dioverride dengan secret `RUNNER_PASSWORD`) dan `sudo` dikonfigurasi
-NOPASSWD untuk `safe-upgrade`.
+PIN CRD default `123456` di repo private; **di repo publik PIN default ditolak**
+— wajib secret GitHub `CRD_PIN` (min. 6 digit, bukan 123456). Password OS
+`runner` diacak per run (bisa dioverride dengan secret `RUNNER_PASSWORD`) dan
+`sudo` dikonfigurasi NOPASSWD untuk `safe-upgrade`.
 
 ---
 
@@ -345,13 +349,17 @@ Di workflow, cari penanda:
 
 ## 9. Troubleshooting Wayland
 
-### 9.1 Workflow gagal pada step "Wajib repository private"
+### 9.1 Workflow gagal pada step "Wajib konfirmasi risiko mode publik"
 
-**Penyebab:** Repo masih publik. URL form otorisasi berisi token dan tidak boleh
-terbuka publik.
+**Penyebab:** Repo publik tanpa konfirmasi risiko. URL form otorisasi berisi
+token dan akan terbaca publik.
 
-**Solusi:** Buat private copy via **Use this template → Private** (bukan fork),
-lalu jalankan ulang workflow di private copy tersebut.
+**Solusi:** Pilih salah satu:
+- jalur aman — buat private copy via **Use this template → Private** (bukan
+  fork), lalu jalankan ulang workflow di sana; atau
+- jalur publik — centang input **`confirm_public`** saat *Run workflow* dan
+  siapkan secret **`CRD_PIN`** non-default (PIN `123456` ditolak di mode
+  publik). Risiko pembajakan sesi Anda tanggung sendiri.
 
 ### 9.2 Wayland socket tidak muncul / `WAYLAND_DISPLAY` kosong
 
@@ -456,9 +464,11 @@ run, lalu job berakhir. Untuk sesi lebih lama, jalankan ulang workflow.
   **Next/Skip** sebelum dipakai.
 - **Audio perlu diaktifkan di klien** dan volume tidak mute.
 - **Keamanan**: URL form mengandung token rahasia; PIN default sebaiknya
-  diganti. **Repo wajib private** — di repo publik, log dan Job Summary
-  (termasuk URL bertoken) terlihat publik, sehingga workflow menolak berjalan.
-  Fork dari repo publik tetap publik; gunakan **Use this template → Private**.
+  diganti (wajib di repo publik). **Repo private tetap disarankan** — repo
+  publik diizinkan hanya setelah konfirmasi `confirm_public`; di repo publik,
+  log dan Job Summary (termasuk URL bertoken) terlihat publik dan risiko
+  pembajakan sesi **ditanggung sendiri**. Fork dari repo publik tetap publik;
+  untuk jalur aman gunakan **Use this template → Private**.
 
 ---
 

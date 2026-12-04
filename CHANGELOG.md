@@ -5,6 +5,36 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-04
+
+### Changed
+
+- **Kebijakan visibilitas repo: private disarankan, publik diizinkan dengan
+  konfirmasi risiko.** Sebelumnya workflow menolak berjalan di repo publik
+  (`exit 1` pada step `Wajib repository private`). Sekarang repo publik boleh
+  menjalankan workflow setelah user mencentang input `confirm_public` pada form
+  *Run workflow* — menjawab keluhan user yang tidak bisa menjalankan workflow
+  di repo private (kuota 2.000 menit/bulan akun gratis, Actions nonaktif, atau
+  fork yang tidak bisa di-private). Konsekuensi: URL form bertoken terbaca
+  siapa pun di log/Job Summary publik dan risiko pembajakan sesi ditanggung
+  sendiri; sesi yang dibajak di repo publik tidak didukung (`won't fix`).
+
+### Security
+
+- **Mitigasi otomatis mode publik:**
+  - window otorisasi dipangkas 30 → 10 menit (script authorize + deadline form);
+  - PIN default `123456` **ditolak** di mode publik — wajib secret `CRD_PIN`
+    non-default (min. 6 digit);
+  - submit ke form di-rate-limit maksimal 10/menit dan dibatasi maksimal 3
+    perintah per run (`scripts/crd-web-auth.py`, hanya saat `CRD_WEB_PUBLIC=true`);
+  - banner risiko "MODE PUBLIK" tampil di Job Summary, log workflow, dan
+    halaman form (i18n ID/EN);
+  - peringatan keras tambahan di log sebelum URL form dicetak.
+- Dokumentasi (README ID/EN, FAQ, troubleshooting, wayland-crd) ditulis ulang:
+  tabel konsekuensi private vs publik, FAQ baru "Workflow saya tidak jalan di
+  repo private, kenapa?" (Actions nonaktif, kuota menit, fork), dan langkah
+  "Cara pakai" dengan dua jalur (private ATAU publik + konfirmasi).
+
 ### Added
 
 - Wiki pengembangan (`Home`, `Development`, `Architecture`, `Roadmap`,

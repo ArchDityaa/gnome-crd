@@ -2,23 +2,47 @@
 
 ## Apakah ini benar-benar gratis?
 
-Ya. Runner **publik** GitHub Actions tidak memakai kuota menit — gratis dan tidak
-terbatas. Yang Anda pakai adalah VM GitHub selama maksimal **6 jam per run**.
+Ya. Yang Anda pakai adalah VM GitHub selama maksimal **6 jam per run**.
+Biayanya bergantung visibilitas repo:
 
-> **Repo wajib private.** Workflow menampilkan URL form otorisasi bertoken di
-> log/Job Summary, jadi workflow menolak berjalan bila repo masih publik. Fork
-> dari repo publik tetap publik; gunakan **Use this template → Private**, bukan
-> fork.
+- **Repo publik** → runner publik **tidak memakai kuota menit** — gratis dan
+  tidak terbatas. Namun URL form otorisasi bertoken tampil di log/Job Summary
+  publik: workflow menuntut konfirmasi **`confirm_public`** saat *Run
+  workflow*, menerapkan mitigasi (window 10 menit, PIN non-default wajib,
+  submit dibatasi), dan **risiko pembajakan sesi Anda tanggung sendiri**.
+- **Repo private** → run memakai kuota menit gratis akun Anda (2.000
+  menit/bulan untuk akun gratis). Satu run 6 jam = 360 menit, jadi sekitar
+  5–6 run per bulan. Jalur ini **lebih aman** dan tetap disarankan.
 
-Kalau repo **private** Anda, run akan memakai kuota menit gratis akun Anda
-(2.000 menit/bulan untuk akun gratis) sehingga lebih cepat habis. Satu run 6 jam
-= 360 menit, jadi sekitar 5–6 run per bulan.
+## Workflow saya tidak jalan di repo private, kenapa?
+
+Cek tiga penyebab paling umum, berurutan:
+
+1. **Actions nonaktif.** Repo baru sering kali Actions-nya mati. Buka
+   **Settings → Actions → General → Allow all actions and reusable workflows →
+   Save**. Gejalanya: tab Actions kosong / workflow tidak bisa di-*Run*.
+2. **Kuota menit Actions habis.** Akun gratis punya 2.000 menit/bulan untuk
+   repo private; satu run bisa memakan 20–40 menit instalasi + sampai 6 jam
+   sesi. Kalau kuota habis, run baru tidak bisa dimulai. Tunggu reset bulanan
+   atau upgrade plan.
+3. **Anda memakai fork.** Fork dari repo publik **tetap publik** dan tidak bisa
+   dijadikan private — itu bukan masalah workflow.
+
+Kalau ketiganya menghalangi dan Anda tetap ingin jalan, ada dua jalan keluar:
+
+- **Tetap private:** buat repo baru lewat **Use this template → Create a new
+  repository → Private**, aktifkan Actions, lalu jalankan.
+- **Publik dengan risiko:** jalankan workflow di repo publik, centang
+  **`confirm_public`**, buat secret **`CRD_PIN`** non-default, dan pahami bahwa
+  URL form di log publik bisa dipakai orang lain untuk membajak sesi Anda
+  (lihat README bagian *Visibilitas repo*).
 
 ## Berapa lama sesi bisa hidup?
 
 Maksimum **6 jam** per run (batas job GitHub-hosted). Workflow mengatur
 `timeout-minutes: 360` dan menghitung sisa waktu dari awal job, lalu runner
-dimatikan. Window otorisasi 30 menit memakai bagian dari waktu tersebut.
+dimatikan. Window otorisasi (±30 menit di repo private, ±10 menit di repo
+publik) memakai bagian dari waktu tersebut.
 
 ## Apakah data saya tersimpan?
 
@@ -104,12 +128,14 @@ OAuth tidak disimpan di browser.
 
 ## Kalau kode auth gagal, apakah harus re-run workflow?
 
-**Tidak**, selama window 30 menit masih berjalan. Setelah registrasi gagal,
-form aktif lagi. Ambil kode **baru** di halaman headless, lalu submit lagi ke
-form yang sama. Workflow akan mencoba mendaftarkan kode baru tanpa re-run.
+**Tidak**, selama window otorisasi masih berjalan (±30 menit repo private,
+±10 menit repo publik — di repo publik submit dibatasi maksimal 3x per run).
+Setelah registrasi gagal, form aktif lagi. Ambil kode **baru** di halaman
+headless, lalu submit lagi ke form yang sama. Workflow akan mencoba
+mendaftarkan kode baru tanpa re-run.
 
 Re-run baru diperlukan kalau:
-- window 30 menit habis,
+- window otorisasi habis,
 - tunnel Cloudflare gagal dibuat,
 - atau workflow sudah berhenti.
 
@@ -133,17 +159,21 @@ dijalankan di browser sebagai peringatan awal, tetapi server tetap menjadi
 penentu akhir. Perintah dan kode OAuth tidak disimpan di `localStorage`; hanya
 preferensi bahasa/tema yang disimpan.
 
-Tetap ada risiko: **siapa pun yang melihat URL itu selama window 30 menit bisa
+Tetap ada risiko: **siapa pun yang melihat URL itu selama window otorisasi bisa
 mengirim perintah**. Di repo **publik**, URL terlihat di log dan Job Summary
-selama run. Karena itu:
+publik selama run. Karena itu:
 
-- **repo wajib private** — workflow menolak berjalan di repo publik,
+- **repo private tetap disarankan** — URL hanya terlihat oleh Anda;
+- di repo publik, workflow **mewajibkan konfirmasi** `confirm_public`,
+  memangkas window jadi ±10 menit, **menolak PIN default**, membatasi submit
+  (10/menit, maks 3 per run), dan menampilkan banner risiko di halaman form —
+  tapi risikonya tidak bisa dihilangkan dan **Anda yang menanggung**;
 - jangan bagikan URL form,
 - tutup tab setelah selesai.
 
-Fork dari repo publik tetap publik dan tidak bisa dijadikan private. Gunakan
-**Use this template → Create a new repository → Private**, atau buat repo
-private baru lalu push kode ini.
+Fork dari repo publik tetap publik dan tidak bisa dijadikan private — untuk
+jalur aman, gunakan **Use this template → Create a new repository → Private**,
+atau buat repo private baru lalu push kode ini.
 
 Akses CRD tetap memerlukan login akun Google Anda **dan** PIN.
 
@@ -152,7 +182,8 @@ Akses CRD tetap memerlukan login akun Google Anda **dan** PIN.
 Tidak tanpa akses ke akun Google yang dipakai untuk registrasi **dan** PIN.
 Namun, kalau seseorang sempat memakai URL form untuk mendaftarkan device ke akun
 Google **miliknya**, device itu menjadi miliknya. Karena itu URL form harus
-dirahasiakan selama 30 menit.
+dirahasiakan selama window otorisasi — dan di repo publik (URL terbaca siapa
+pun) risiko ini **nyata dan ditanggung sendiri**.
 
 ## Bisakah menjalankan lebih dari satu sesi sekaligus?
 

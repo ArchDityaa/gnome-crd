@@ -32,6 +32,8 @@ Environment:
     CRD_WEB_BIND    alamat bind (default: 127.0.0.1)
     CRD_WEB_DESKTOP nama desktop di halaman form (default: GNOME)
     CRD_WEB_DEVICE  nama device CRD yang tampil (default: gnome)
+    CRD_WEB_PUBLIC  "true" bila repo publik: banner risiko tampil di halaman,
+                    submit di-rate-limit (maks 10/menit) dan dibatasi 3x/run.
 
 Hanya memakai standard library Python 3 (tidak perlu pip/venv).
 """
@@ -56,6 +58,7 @@ PORT = int(os.environ.get("CRD_WEB_PORT", "8787"))
 BIND = os.environ.get("CRD_WEB_BIND", "127.0.0.1")
 DESKTOP_NAME = os.environ.get("CRD_WEB_DESKTOP", "GNOME")
 DEVICE_NAME = os.environ.get("CRD_WEB_DEVICE", "gnome")
+PUBLIC_MODE = os.environ.get("CRD_WEB_PUBLIC", "").strip().lower() == "true"
 
 COMMAND_FILE = os.path.join(STATE_DIR, "command")
 PROCESSING_FILE = os.path.join(STATE_DIR, "command.processing")
@@ -63,6 +66,17 @@ STATUS_FILE = os.path.join(STATE_DIR, "status.json")
 
 MAX_BODY_BYTES = 16 * 1024
 MAX_COMMAND_BYTES = 4096
+
+# Hardening khusus mode publik: URL form bisa dibaca siapa pun, jadi submit
+# dijaga agar penyerap tidak bisa men-spam perintah registrasi.
+PUBLIC_RATE_LIMIT = 10          # maks submit per jendela (mode publik)
+PUBLIC_RATE_WINDOW = 60         # jendela sliding (detik)
+PUBLIC_SUBMIT_CAP = 3           # maks perintah diterima per run (= 3 retry)
+
+# Sliding window in-memory; aman karena server tunggal + ThreadingHTTPServer.
+_SUBMIT_TIMES: list[float] = []
+_SUBMIT_LOCK = threading.Lock()
+_SUBMIT_ACCEPTED = 0
 
 # Karakter yang tidak dibutuhkan oleh perintah `start-host` yang sah dan bisa
 # dipakai untuk menyisipkan perintah shell tambahan. Perintah dijalankan lewat
@@ -440,6 +454,22 @@ PAGE_TEMPLATE = r"""<!doctype html>
   .icon-btn:hover { background: var(--surface1); color: var(--text); }
   .icon-btn .icon { width: 15px; height: 15px; }
   .meta-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 22px; }
+  .public-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border: 1px solid var(--red);
+    background: var(--red-soft);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 22px;
+    font-size: .8rem;
+    line-height: 1.55;
+    color: var(--text);
+  }
+  .public-banner .icon { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+  .public-banner strong { display: block; margin-bottom: 2px; font-weight: 800; }
+  .public-banner[hidden] { display: none; }
   .chip {
     display: inline-flex;
     align-items: center;
@@ -898,6 +928,14 @@ PAGE_TEMPLATE = r"""<!doctype html>
     <span class="chip chip-time" id="countdown" hidden><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span id="countdown-text"></span></span>
   </div>
 
+  <div class="public-banner" id="public-banner" hidden role="alert">
+    <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+    <span>
+      <strong data-i18n="public.title">MODE PUBLIK — risiko ditanggung sendiri.</strong>
+      <span data-i18n="public.desc">URL form ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.</span>
+    </span>
+  </div>
+
   <main id="main" class="grid">
     <div class="column">
       <section class="card guide" aria-labelledby="guide-title">
@@ -1076,6 +1114,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
 
   var DESKTOP = __DESKTOP_JSON__;
   var DEVICE = __DEVICE_JSON__;
+  var PUBLIC_MODE = __PUBLIC_MODE_JSON__;
   var TOKEN = __TOKEN_JSON__;
   var BASE = "/" + TOKEN;
   var MAX_BYTES = 4096;
@@ -1118,6 +1157,8 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.timeout": "Kalau waktu habis, jalankan ulang workflow. Cache .deb membuat run berikutnya lebih cepat.",
       "help.device": "Device tidak muncul? Tunggu status berhasil, refresh halaman Remote Access, lalu cek service chrome-remote-desktop@runner.",
       "help.pin": "PIN default adalah 123456, kecuali Anda mengatur secret CRD_PIN.",
+      "public.title": "MODE PUBLIK — risiko ditanggung sendiri.",
+      "public.desc": "URL form ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.",
       "privacy": "URL halaman ini mengandung token rahasia. Jangan dibagikan atau disimpan di tempat publik.",
       "form.title": "Perintah Chrome Remote Desktop",
       "form.subtitle": "Tempel perintah Debian Linux yang Anda salin dari halaman headless.",
@@ -1217,6 +1258,8 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.timeout": "If time runs out, re-run the workflow. The .deb cache makes the next run much faster.",
       "help.device": "Device not showing up? Wait for success, refresh Remote Access, then check chrome-remote-desktop@runner.",
       "help.pin": "The default PIN is 123456 unless you configured the CRD_PIN secret.",
+      "public.title": "PUBLIC MODE — at your own risk.",
+      "public.desc": "This form URL is readable by anyone in the public logs/Job Summary. Someone else could register this desktop to their Google account and hijack your session. Do not share the URL; close this tab when done.",
       "privacy": "This page URL contains a secret token. Do not share it or save it in a public place.",
       "form.title": "Chrome Remote Desktop command",
       "form.subtitle": "Paste the Debian Linux command you copied from the headless page.",
@@ -1857,6 +1900,10 @@ PAGE_TEMPLATE = r"""<!doctype html>
     ui.stopped = false;
     $$("[data-desktop]").forEach(function (el) { el.textContent = DESKTOP; });
     $$("[data-device]").forEach(function (el) { el.textContent = DEVICE; });
+    if (PUBLIC_MODE) {
+      var banner = $("#public-banner");
+      if (banner) banner.hidden = false;
+    }
 
     var savedLang = "id";
     try { savedLang = localStorage.getItem("crd.lang") === "en" ? "en" : "id"; } catch (err) { savedLang = "id"; }
@@ -1904,9 +1951,31 @@ def _page() -> bytes:
         .replace("__TOKEN_JSON__", _js_json(TOKEN))
         .replace("__DESKTOP_JSON__", _js_json(DESKTOP_NAME))
         .replace("__DEVICE_JSON__", _js_json(DEVICE_NAME))
+        .replace("__PUBLIC_MODE_JSON__", "true" if PUBLIC_MODE else "false")
         .replace("__DESKTOP__", html.escape(DESKTOP_NAME, quote=True))
         .replace("__DEVICE__", html.escape(DEVICE_NAME, quote=True))
     ).encode("utf-8")
+
+
+def _public_gate() -> str | None:
+    """Gate submit untuk mode publik. None = boleh lanjut.
+
+    Sliding window rate-limit mencegah spam submit dari penonton log publik;
+    cap membatasi jumlah perintah yang diterima per run (sejalan dengan 3x
+    retry registrasi di script pemanggil).
+    """
+    if not PUBLIC_MODE:
+        return None
+    now = time.monotonic()
+    with _SUBMIT_LOCK:
+        while _SUBMIT_TIMES and now - _SUBMIT_TIMES[0] >= PUBLIC_RATE_WINDOW:
+            _SUBMIT_TIMES.pop(0)
+        if len(_SUBMIT_TIMES) >= PUBLIC_RATE_LIMIT:
+            return "Terlalu banyak percobaan. Tunggu ±1 menit lalu coba lagi."
+        if _SUBMIT_ACCEPTED >= PUBLIC_SUBMIT_CAP:
+            return "Batas percobaan per run sudah tercapai. Jalankan ulang workflow bila perlu."
+        _SUBMIT_TIMES.append(now)
+    return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1967,9 +2036,15 @@ class Handler(BaseHTTPRequestHandler):
         self._not_found()
 
     def do_POST(self) -> None:  # noqa: N802
+        global _SUBMIT_ACCEPTED
         parts = [p for p in urlsplit(self.path).path.split("/") if p]
         if not self._valid_token(parts) or len(parts) != 2 or parts[1] != "submit":
             self._not_found()
+            return
+
+        gate_error = _public_gate()
+        if gate_error:
+            self._json(429, {"ok": False, "error": gate_error})
             return
 
         try:
@@ -2014,6 +2089,10 @@ class Handler(BaseHTTPRequestHandler):
 
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
             handle.write(command + "\n")
+
+        if PUBLIC_MODE:
+            with _SUBMIT_LOCK:
+                _SUBMIT_ACCEPTED += 1
 
         set_status("queued", "Perintah diterima. Menunggu proses registrasi...")
         self._json(202, {"ok": True, "message": "Perintah diterima."})

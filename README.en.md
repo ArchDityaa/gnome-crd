@@ -13,18 +13,25 @@
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome">
 </p>
 
-Run a **full GNOME desktop** in the cloud, for free, just by making a **private copy of this repo**.
+Run a **full GNOME desktop** in the cloud, for free — just copy this repo.
 Connect from your browser via Chrome Remote Desktop — nothing to install locally.
 
 > [!IMPORTANT]
-> **The repository must be private.** The workflow prints an authorization form
-> URL containing a token to the logs and Job Summary. On a public repo, anyone
-> can read it. The workflow **refuses to run** while the repo is public.
+> **A private repo is still recommended; public repos are allowed with a risk
+> confirmation.** The workflow prints an authorization form URL containing a
+> token to the logs and Job Summary. On a public repo, anyone can read it —
+> someone else could register your desktop to their Google account and
+> **hijack your session**. Therefore:
 >
-> **Forks of public repos stay public** and cannot be made private. Use
-> **Use this template → Create a new repository → Private**, or create a new
-> private repo and push this code into it. See
-> [Why must it be private?](#why-must-it-be-private).
+> - **Private repo** → the workflow runs right away (safe).
+> - **Public repo** → runs only after you tick **`confirm_public`** on the
+>   *Run workflow* form. The authorization window is shortened 30 → 10
+>   minutes, the default PIN is rejected, and **you bear all consequences**.
+>
+> **Forks of public repos stay public** and cannot be made private — that is a
+> legitimate public path as long as you understand the risk. For the safe
+> path, use **Use this template → Create a new repository → Private**. See
+> [Repo visibility: private recommended, public at your own risk](#repo-visibility-private-recommended-public-at-your-own-risk).
 
 [Versi Bahasa Indonesia →](README.md)
 
@@ -35,7 +42,7 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 ## Table of Contents
 
-- [Why must it be private?](#why-must-it-be-private)
+- [Repo visibility: private recommended, public at your own risk](#repo-visibility-private-recommended-public-at-your-own-risk)
 - [Good for](#good-for)
 - [At a glance](#at-a-glance)
 - [What you get](#what-you-get)
@@ -53,25 +60,34 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 ---
 
-## Why must it be private?
+## Repo visibility: private recommended, public at your own risk
 
 When the desktop is ready, the workflow exposes a Chrome Remote Desktop
 authorization form through a Cloudflare quick tunnel. The form URL contains a
-**random 128-bit token** that acts as a temporary credential (~30 minutes).
+**random 128-bit token** that acts as a temporary credential.
 Anyone who opens that URL can submit a registration command to your desktop.
 
 The URL is intentionally printed to the **Actions log** and **Job Summary** so
 you can open it. On a public repo, both are readable by anyone — including that
-tokenized URL. That is why the workflow refuses to run on a public repo.
+tokenized URL. Therefore:
 
-**A fork cannot be made private.** Per
-[GitHub's documentation](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks),
-a fork inherits the parent's visibility: a fork of a public repo is always
-public. Use one of these instead:
+| | **Private repo (recommended)** | **Public repo (with confirmation)** |
+|---|---|---|
+| Actions minutes | counts against quota (free: 2,000 min/month) | **unlimited** (public runners) |
+| Authorization window | ~30 minutes | **~10 minutes** |
+| Default PIN `123456` | allowed (not recommended) | **rejected** — `CRD_PIN` secret required |
+| Form URL | only you (and collaborators) | **readable by anyone** |
+| Session-hijack risk | low | **real** — at your own risk |
+| Support if hijacked | supported | issues closed (`won't fix`) |
 
-1. **Use this template → Create a new repository → Private** (easiest; enable
-   *Template repository* in this repo's Settings first), or
-2. Create a new private repo, then push/import this code into it.
+When does a public repo make sense? When the workflow cannot run in your
+private repo — the Actions minutes quota is exhausted, Actions is disabled by
+org policy, or you are already using a fork (a fork of a public repo
+[cannot be made private](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)).
+In public mode the workflow demands an explicit confirmation: tick
+**`confirm_public`** on the *Run workflow* form, and automatic mitigations
+kick in (10-minute window, non-default PIN required, submit rate limiting,
+risk banner on the form).
 
 > Private-repo logs are still sensitive. Do not share logs, artifacts, or the
 > Job Summary containing the form URL. Close the form tab when done.
@@ -192,15 +208,17 @@ No credit card, no server, no self-hosted runner.
 
 ## Usage (5 steps)
 
-### 1. Create a private copy
+### 1. Set up your repo — private (recommended) or public (at your own risk)
 
-Click **Use this template** → **Create a new repository** → choose **Private**.
-Do not use the **Fork** button: a fork of a public repo stays public and cannot
-be changed to private.
+**Safe path:** click **Use this template** → **Create a new repository** →
+choose **Private**. Or create an empty private repo, then push/import this
+code into it.
 
-Alternative: create an empty private repo, then push/import this code into it.
+**Public path:** a fork or public repo works too — but you must tick
+**`confirm_public`** when running the workflow and bear the risk yourself
+(see [Repo visibility](#repo-visibility-private-recommended-public-at-your-own-risk)).
 
-### 2. Enable Actions on your private copy
+### 2. Enable Actions in your repo
 
 **This is the step people most often miss.** GitHub may disable workflows on a
 new repo.
@@ -210,14 +228,18 @@ new repo.
 
 ### 3. Run the workflow (no auth input)
 
-1. Open the **Actions** tab in your private repo.
+1. Open the **Actions** tab in your repo.
 2. Select **GNOME 24.04** (or **GNOME 26 + CRD (Wayland BETA)**) or **Cinnamon 26** in the left sidebar.
-3. Click **Run workflow** (top right).
+3. Click **Run workflow** (top right). **Public repo:** tick
+   **`confirm_public`** first — without it the workflow stops with a
+   confirmation error.
 4. Click the green **Run workflow**.
 
-**Optional — change the PIN:** add a `CRD_PIN` secret under
+**Change the PIN:** add a `CRD_PIN` secret under
 **Settings → Secrets and variables → Actions → New repository secret**
 (value: at least 6 digits). If unset, the default PIN is `123456`.
+**On a public repo a non-default `CRD_PIN` is mandatory** — the workflow
+refuses to start with the default PIN.
 
 ### 4. Open the auth form and authorize
 
@@ -247,7 +269,9 @@ Then:
 
 The form shows live status. If registration fails (wrong, expired, or already
 used code), get a **NEW code** from the headless page and submit it again in the
-same form — **no workflow re-run needed** while the 30-minute window is open.
+same form — **no workflow re-run needed** while the authorization window is open
+(~30 minutes on a private repo, ~10 minutes on a public repo; on a public repo
+submissions are capped at 3 per run).
 
 The form has been refreshed: responsive two-column layout, a **grayscale
 monochrome** theme with **Auto / Light / Dark** modes (top-right button), and
@@ -258,7 +282,8 @@ and OAuth codes are **not** stored in the browser; only the language/theme
 preferences (`crd.lang`, `crd.theme`) are saved in `localStorage`.
 
 > **Do not share the form URL.** It contains a random token and acts as a
-> temporary credential for about 30 minutes.
+> temporary credential for the duration of the authorization window (~30
+> minutes on a private repo, ~10 minutes on a public repo).
 
 ### 5. Wait & connect
 
@@ -313,22 +338,24 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 > ⚠ **Important Security Notice**
 >
 > The authorization form URL contains a **random 128-bit token** that acts as a
-> temporary credential for about 30 minutes. Anyone who opens that URL during
-> the 30-minute window can submit a registration command. **Do not share the
-> URL**, and close the form tab when done.
+> temporary credential (~30 minutes on a private repo, ~10 minutes on a public
+> repo). Anyone who opens that URL during the window can submit a registration
+> command. **Do not share the URL**, and close the form tab when done.
 >
-> The repo **must be private**. A fork of a public repo stays public, so the URL
-> in the logs/Job Summary would be readable by anyone. The workflow refuses to
-> run on a public repo; use **Use this template → Private**, not a fork.
+> **A private repo is still recommended.** A public repo is allowed only after
+> a risk confirmation (tick `confirm_public` on the *Run workflow* form); on a
+> public repo the URL in the logs/Job Summary is readable by anyone and the
+> session can be hijacked — **you bear the consequences yourself**.
 
 ## Limitations & important notes
 
 - **6 hours per run, maximum.** This is the GitHub-hosted job limit. Plan your
   work and push results elsewhere, because the VM is destroyed afterwards.
 - **Disposable instance.** Nothing persists between runs.
-- **30-minute auth window.** After the desktop is ready, the web form accepts a
-  command for 30 minutes only. If it expires, the workflow fails and must be
-  re-run (the `.deb` cache makes re-runs faster).
+- **Limited auth window.** After the desktop is ready, the web form accepts a
+  command for ~30 minutes (private repo) or ~10 minutes (public repo) only. If
+  it expires, the workflow fails and must be re-run (the `.deb` cache makes
+  re-runs faster).
 - **Cloudflare quick tunnels have no SLA.** The URL is random and may need a
   refresh on first open. If the tunnel dies, the workflow tries to restart it up
   to 3 times and prints a new URL.
@@ -338,15 +365,19 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   for crypto mining.
 - **Credential safety:**
   - The form URL contains a **random 128-bit token**. Anyone who opens that URL
-    during the 30-minute window can submit a registration command. **Do not
+    during the authorization window can submit a registration command. **Do not
     share the URL**, and close the form tab when done.
-  - The repo **must be private**. A fork of a public repo stays public, so logs
-    and the **Job Summary** (including the tokenized URL) are readable by
-    anyone. The workflow refuses to run on a public repo.
+  - **Private repo recommended; public repo at your own risk.** On a public
+    repo, logs and the **Job Summary** (including the tokenized URL) are
+    readable by anyone — the session can be hijacked. Public mode forces a
+    confirmation (`confirm_public`), a 10-minute window, a non-default PIN,
+    and capped submissions; the risk can still not be eliminated, and
+    **hijacked sessions are unsupported**.
   - The OAuth code (`--code=...`) is still **single-use**. It is created after
     the desktop is ready, so it won't expire during installation.
   - Change the default PIN `123456`. CRD access still requires your Google
-    login, but a strong PIN is recommended.
+    login, but a strong PIN is recommended — and **mandatory** on a public
+    repo.
 - **Staying up to date:** a private copy does not auto-update. Pull changes from
   the source repo manually (`git pull` / re-import) to get the latest fixes.
 
@@ -357,11 +388,13 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 | Problem | Cause & fix |
 |---|---|
 | Workflow missing from the Actions tab | Actions not enabled → **Settings → Actions → General → Allow all actions**. |
-| Workflow stops with "Repository publik" | The repo is still public. Create a private copy (**Use this template → Private**); a public fork cannot be made private. |
+| Workflow stops with "Konfirmasi diperlukan" | Public repo without risk confirmation. Tick **`confirm_public`** on the *Run workflow* form (at your own risk), or use a private copy (**Use this template → Private**). |
 | Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Tunnel tidak bisa dibuat`, re-run the workflow (the `.deb` cache is reused). |
 | Cloudflare 1033/502 on the form page | The tunnel is warming up. Wait ~15 seconds and refresh. If it still fails, wait for a new URL in the log (the workflow restarts the tunnel automatically). |
-| Registration through the form fails | The OAuth code expired or was already used. Get a **fresh** command at <https://remotedesktop.google.com/headless>, then submit it again in the same form. No re-run needed while the 30-minute window is open. |
-| The 30-minute window expired | The workflow stops. Re-run it; the `.deb` cache makes installation much faster. |
+| Registration through the form fails | The OAuth code expired or was already used. Get a **fresh** command at <https://remotedesktop.google.com/headless>, then submit it again in the same form. No re-run needed while the authorization window is open. |
+| Submit rejected "Terlalu banyak percobaan"/"Batas percobaan" | You are on a public repo: submissions are rate-limited (10/min) and capped at 3 per run. Wait ~1 minute, or re-run the workflow. |
+| Workflow stops with "Mode publik menuntut CRD_PIN non-default" | A public repo rejects the `123456` PIN. Create the **`CRD_PIN`** secret (min. 6 digits, not 123456) under **Settings → Secrets and variables → Actions**, then re-run. |
+| The authorization window expired | The workflow stops. Re-run it; the `.deb` cache makes installation much faster. |
 | GNOME 26 Wayland: blank screen after connecting | The CRD host can crash during an EI reconnect (`gnome_remote_desktop_session.cc:319`). Wait 1–2 minutes and reconnect; the watchdog restarts the host automatically. If it persists, see [troubleshooting #15](docs/troubleshooting.md#15-wayland-layar-hitamblank-setelah-connect) or use GNOME 24.04. |
 | GNOME 26 Wayland: no audio | Enable audio in the CRD client and check the volume; see [troubleshooting #16](docs/troubleshooting.md#16-audio-tidak-terdengar-di-wayland). |
 | Device not shown in Remote Access | Wait until the log shows `[OK] CHROME REMOTE DESKTOP READY`. If it's still missing, refresh the page and check `systemctl status chrome-remote-desktop@runner`. |

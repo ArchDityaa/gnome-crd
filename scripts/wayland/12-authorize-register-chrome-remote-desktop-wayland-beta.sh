@@ -15,6 +15,18 @@ PORT=8787
 TIMEOUT_MINUTES=30
 RUNNER_UID=$(id -u runner)
 
+# Mode publik: URL form (ber-token) terbaca siapa pun di log/Job Summary
+# publik, sehingga sesi bisa dibajak. Risiko sudah dikonfirmasi user lewat
+# input "confirm_public" di workflow. Mitigasi di sini:
+#   - window otorisasi dipangkas 30 -> 10 menit,
+#   - PIN default ditolak (lihat cek CRD_PIN di bawah),
+#   - banner peringatan ekstra di log + Job Summary (announce_url).
+REPO_PUBLIC="${REPO_PUBLIC:-false}"
+if [ "$REPO_PUBLIC" = "true" ]; then
+  TIMEOUT_MINUTES=10
+  info "Mode publik: window otorisasi dipangkas jadi ${TIMEOUT_MINUTES} menit"
+fi
+
 as_runner() {
   sudo -u runner env \
     XDG_RUNTIME_DIR="/run/user/$RUNNER_UID" \
@@ -27,6 +39,18 @@ if [ ! -f "$SERVER" ]; then
   exit 1
 fi
 
+# Mode publik: PIN default 123456 terlalu mudah ditebak bila URL form bocor.
+# Wajib secret CRD_PIN non-default sebelum server form dinyalakan.
+if [ "$REPO_PUBLIC" = "true" ]; then
+  if [ -z "${CRD_PIN:-}" ] || [ "${CRD_PIN:-}" = "123456" ]; then
+    fail "Mode publik menuntut CRD_PIN non-default"
+    echo "       Buat secret CRD_PIN (min. 6 digit, bukan 123456) di"
+    echo "       Settings > Secrets and variables > Actions, lalu re-run."
+    exit 1
+  fi
+  info "Mode publik: CRD_PIN non-default terverifikasi"
+fi
+
 rm -rf "$STATE_DIR"
 mkdir -p "$STATE_DIR"
 chmod 700 "$STATE_DIR"
@@ -35,6 +59,7 @@ CRD_WEB_TOKEN="$(openssl rand -hex 16)"
 export CRD_WEB_STATE="$STATE_DIR"
 export CRD_WEB_PORT="$PORT"
 export CRD_WEB_TOKEN
+export CRD_WEB_PUBLIC="$REPO_PUBLIC"
 TOKEN="$CRD_WEB_TOKEN"
 DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
 
@@ -115,6 +140,10 @@ announce_url() {
   local url="$1"
   echo ""
   ok "Form otorisasi siap · berlaku ${TIMEOUT_MINUTES} menit"
+  if [ "$REPO_PUBLIC" = "true" ]; then
+    warn "MODE PUBLIK: URL ini terbaca siapa pun di log/Summary · jangan bagikan"
+    warn "Siapa pun bisa membajak sesi Anda"
+  fi
   kv "URL" "${url}/${TOKEN}/"
   echo ""
   echo "    1. Buka URL di atas (error Cloudflare? tunggu ~15 detik lalu refresh)."
@@ -123,6 +152,15 @@ announce_url() {
   echo ""
   echo "::notice title=CRD Authorization::Buka ${url}/${TOKEN}/ lalu tempel perintah Chrome Remote Desktop."
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [ "$REPO_PUBLIC" = "true" ]; then
+      {
+        echo "> [!CAUTION]"
+        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL di bawah terbaca"
+        echo "> siapa pun di log/Job Summary publik. Orang lain bisa membajak"
+        echo "> sesi Anda. Jangan bagikan URL; tutup tab form setelah selesai."
+        echo ""
+      } >> "$GITHUB_STEP_SUMMARY"
+    fi
     {
       echo "## 🔐 Otorisasi Chrome Remote Desktop"
       echo ""

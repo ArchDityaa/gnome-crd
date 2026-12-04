@@ -101,5 +101,86 @@ class NormalizeCommandTest(unittest.TestCase):
                 self.assertIsNotNone(error)
 
 
+class PublicModeGateTest(unittest.TestCase):
+    """Gate rate-limit + cap submit khusus mode publik."""
+
+    def setUp(self) -> None:
+        crd.PUBLIC_MODE = True
+        crd._SUBMIT_TIMES.clear()
+        crd._SUBMIT_ACCEPTED = 0
+
+    def tearDown(self) -> None:
+        crd.PUBLIC_MODE = False
+        crd.PUBLIC_RATE_LIMIT = 10
+        crd.PUBLIC_SUBMIT_CAP = 3
+        crd._SUBMIT_TIMES.clear()
+        crd._SUBMIT_ACCEPTED = 0
+
+    def test_gate_is_noop_when_public_mode_off(self) -> None:
+        crd.PUBLIC_MODE = False
+        for _ in range(20):
+            self.assertIsNone(crd._public_gate())
+
+    def test_rate_limit_blocks_after_limit(self) -> None:
+        crd.PUBLIC_RATE_LIMIT = 3
+        self.assertIsNone(crd._public_gate())
+        self.assertIsNone(crd._public_gate())
+        self.assertIsNone(crd._public_gate())
+        error = crd._public_gate()
+        self.assertIsNotNone(error)
+        self.assertIn("Terlalu banyak percobaan", error or "")
+
+    def test_rate_limit_window_frees_slots(self) -> None:
+        crd.PUBLIC_RATE_LIMIT = 1
+        crd.PUBLIC_RATE_WINDOW = 60
+        self.assertIsNone(crd._public_gate())
+        self.assertIsNotNone(crd._public_gate())
+        # Geser manual semua catatan ke masa lalu -> jendela kosong lagi.
+        crd._SUBMIT_TIMES[:] = [t - crd.PUBLIC_RATE_WINDOW - 1 for t in crd._SUBMIT_TIMES]
+        self.assertIsNone(crd._public_gate())
+
+    def test_cap_blocks_after_accepted_submissions(self) -> None:
+        crd.PUBLIC_SUBMIT_CAP = 2
+        self.assertIsNone(crd._public_gate())
+        crd._SUBMIT_ACCEPTED = 2
+        error = crd._public_gate()
+        self.assertIsNotNone(error)
+        self.assertIn("Batas percobaan", error or "")
+
+    def test_cap_does_not_block_rejected_attempts(self) -> None:
+        # Percobaan yang ditolak (rate limit) tidak mengubah counter cap.
+        crd.PUBLIC_SUBMIT_CAP = 1
+        crd.PUBLIC_RATE_LIMIT = 1
+        self.assertIsNone(crd._public_gate())
+        crd._SUBMIT_ACCEPTED = 1
+        # Rate limit penuh -> error rate limit, bukan cap.
+        self.assertIn("Terlalu banyak percobaan", crd._public_gate() or "")
+
+
+class PublicModePageTest(unittest.TestCase):
+    """Banner risiko mode publik di halaman form."""
+
+    def test_banner_is_hidden_by_default(self) -> None:
+        page = crd._page().decode("utf-8")
+        self.assertIn('id="public-banner" hidden', page)
+        self.assertIn("var PUBLIC_MODE = false", page)
+
+    def test_banner_is_active_in_public_mode(self) -> None:
+        crd.PUBLIC_MODE = True
+        try:
+            page = crd._page().decode("utf-8")
+        finally:
+            crd.PUBLIC_MODE = False
+        self.assertIn("var PUBLIC_MODE = true", page)
+
+    def test_banner_has_translations_for_both_locales(self) -> None:
+        page = crd._page().decode("utf-8")
+        self.assertIn('data-i18n="public.title"', page)
+        self.assertIn('"public.title":', page)
+        self.assertIn('"public.desc":', page)
+        # ID + EN -> kunci public.* masing-masing 2x di kamus I18N.
+        self.assertEqual(page.count('"public.desc":'), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

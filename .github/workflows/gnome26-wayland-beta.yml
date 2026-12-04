@@ -9,19 +9,26 @@ name: GNOME 26 + CRD (Wayland BETA)
 #             Untuk jalur X11 yang stabil, gunakan gnome24.yml (Ubuntu 24.04).
 #  Detail   : docs/wayland-crd.md
 #
-#  WAJIB REPO PRIVATE
+#  VISIBILITAS REPO — PRIVATE DISARANKAN, PUBLIK DENGAN KONFIRMASI
 #    Workflow ini menampilkan URL form otorisasi yang mengandung token di log
-#    dan Job Summary. Di repo publik, siapa pun bisa membacanya. Karena itu
-#    workflow menolak berjalan bila repo masih publik.
+#    dan Job Summary. Di repo publik, siapa pun bisa membacanya — orang lain
+#    bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi.
+#    Karena itu:
+#      - Repo PRIVATE tetap jalur yang disarankan (aman).
+#      - Repo PUBLIK diizinkan HANYA setelah mencentang input "confirm_public"
+#        saat Run workflow. Konsekuensi risiko ditanggung sendiri.
 #
 #    Fork dari repo publik TETAP publik dan tidak bisa dijadikan private.
 #    Gunakan "Use this template" -> "Create a new repository" -> Private,
 #    atau buat repo private baru lalu push kode ini.
 #
-#  Cara pakai (dari private copy)
-#    1. Buat private copy (Use this template -> Private), aktifkan Actions.
+#  Cara pakai (private copy ATAU publik + konfirmasi)
+#    1. Private copy (Use this template -> Private) ATAU repo publik/fork;
+#       aktifkan Actions.
 #    2. (Opsional) Buat secret CRD_PIN (min. 6 digit). Default: 123456.
-#    3. Actions -> "GNOME 26 + CRD (Wayland BETA)" -> Run workflow (±20-40 menit).
+#       Di repo PUBLIK: CRD_PIN non-default WAJIB.
+#    3. Actions -> "GNOME 26 + CRD (Wayland BETA)" -> Run workflow (±20-40
+#       menit). Repo publik: centang input "confirm_public" terlebih dahulu.
 #    4. Setelah desktop siap, buka URL form otorisasi yang tampil di log
 #       (Cloudflare quick tunnel).
 #    5. Buka https://remotedesktop.google.com/headless -> Authorize -> salin
@@ -45,6 +52,11 @@ name: GNOME 26 + CRD (Wayland BETA)
 
 on:
   workflow_dispatch:
+    inputs:
+      confirm_public:
+        description: "Jalankan di repo PUBLIK — saya paham risikonya (URL form bisa dibaca siapa pun, sesi bisa dibajak)."
+        type: boolean
+        default: false
 
 # Token hanya perlu membaca repo. Jangan beri default write yang lebih luas.
 permissions:
@@ -62,13 +74,28 @@ jobs:
 
     steps:
 
-      # Guard: URL form otorisasi mengandung token. Di repo publik, log dan
-      # Job Summary bisa dibaca siapa pun, jadi hentikan sebelum ada yang bocor.
-      - name: Wajib repository private
+      # Guard mode publik: repo private langsung jalan. Repo publik hanya
+      # boleh lanjut bila risiko SUDAH dikonfirmasi lewat input "confirm_public".
+      - name: Wajib konfirmasi risiko mode publik
+        if: ${{ !github.event.repository.private && inputs.confirm_public != true }}
+        run: |
+          echo "::error title=Konfirmasi diperlukan::URL form otorisasi bertoken akan tampil di log publik. Centang 'confirm_public' saat Run workflow untuk menanggung risiko, atau pakai private copy (Use this template -> Private)."
+          exit 1
+
+      # Himbauan mode publik: risiko sudah dikonfirmasi — cetak peringatan keras
+      # di log + Job Summary, lalu lanjutkan. Tidak menggagalkan job.
+      - name: Himbauan mode publik (log + Job Summary)
         if: ${{ !github.event.repository.private }}
         run: |
-          echo "::error title=Repository publik::Workflow ini menampilkan URL otorisasi bertoken di log. Buat private copy (Use this template -> Private), bukan fork publik."
-          exit 1
+          echo "::warning title=MODE PUBLIK - RISIKO DITANGGUNG SENDIRI::URL form otorisasi di log/Job Summary repo publik bisa dibaca siapa pun dan dapat dipakai membajak sesi Anda. Gunakan CRD_PIN non-default; jangan bagikan URL form."
+          cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          > [!CAUTION]
+          > **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL form otorisasi
+          > (ber-token) tampil di log dan Job Summary repo publik yang bisa
+          > dibaca **siapa pun**. Orang lain bisa mendaftarkan desktop ini ke
+          > akun Google-nya lebih dulu dan membajak sesi. Gunakan PIN
+          > non-default dan jangan bagikan URL form.
+          EOF
 
       - name: Checkout repository (for scripts/)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -214,6 +241,10 @@ jobs:
       # diproses pada satu waktu. Jangan bagikan URL.
       # ------------------------------------------------------------------
       - name: Authorize & Register Chrome Remote Desktop (Wayland BETA)
+        env:
+          # Kirim visibilitas repo ke script: mode publik memicu TTL token
+          # lebih pendek, penolakan PIN default, dan banner tambahan.
+          REPO_PUBLIC: ${{ !github.event.repository.private }}
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/12-authorize-register-chrome-remote-desktop-wayland-beta.sh"
 
       # ------------------------------------------------------------------

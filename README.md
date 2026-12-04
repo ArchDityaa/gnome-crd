@@ -13,18 +13,26 @@
   <img src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" alt="PRs welcome">
 </p>
 
-Jalankan **desktop GNOME lengkap** di cloud, gratis, hanya dengan **private copy repo ini**.
+Jalankan **desktop GNOME lengkap** di cloud, gratis — cukup copy repo ini.
 Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komputer Anda.
 
 > [!IMPORTANT]
-> **Repo wajib private.** Workflow menampilkan URL form otorisasi yang
-> mengandung token di log dan Job Summary. Di repo publik, siapa pun bisa
-> membacanya. Workflow akan **menolak berjalan** bila repo masih publik.
+> **Repo private tetap disarankan; repo publik diizinkan dengan konfirmasi
+> risiko.** Workflow menampilkan URL form otorisasi yang mengandung token di
+> log dan Job Summary. Di repo publik, siapa pun bisa membacanya — orang lain
+> bisa mendaftarkan desktop Anda ke akun Google-nya dan **membajak sesi**.
+> Karena itu:
 >
-> **Fork dari repo publik tetap publik** dan tidak bisa dijadikan private.
-> Gunakan **Use this template → Create a new repository → Private**, atau buat
-> repo private baru lalu push kode ini. Lihat
-> [Kenapa wajib private?](#kenapa-wajib-private).
+> - Repo **private** → workflow langsung berjalan (aman).
+> - Repo **publik** → hanya berjalan setelah Anda mencentang
+>   **`confirm_public`** saat *Run workflow*. Window otorisasi dipangkas
+>   30 → 10 menit, PIN default ditolak, dan **seluruh risiko Anda tanggung
+>   sendiri**.
+>
+> **Fork dari repo publik tetap publik** dan tidak bisa dijadikan private —
+> itu jalur publik yang sah asalkan risikonya dipahami. Untuk jalur aman,
+> gunakan **Use this template → Create a new repository → Private**. Lihat
+> [Visibilitas repo: private disarankan, publik dengan risiko](#visibilitas-repo-private-disarankan-publik-dengan-risiko).
 
 [English version →](README.en.md)
 
@@ -35,7 +43,7 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 
 ## Daftar Isi
 
-- [Kenapa wajib private?](#kenapa-wajib-private)
+- [Visibilitas repo: private disarankan, publik dengan risiko](#visibilitas-repo-private-disarankan-publik-dengan-risiko)
 - [Cocok untuk](#cocok-untuk)
 - [Alur singkat](#alur-singkat)
 - [Apa yang Anda dapatkan](#apa-yang-anda-dapatkan)
@@ -53,25 +61,34 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 
 ---
 
-## Kenapa wajib private?
+## Visibilitas repo: private disarankan, publik dengan risiko
 
 Saat desktop siap, workflow membuka form otorisasi Chrome Remote Desktop lewat
 Cloudflare quick tunnel. URL form mengandung **token acak 128-bit** yang berlaku
-sebagai kredensial sementara (±30 menit). Siapa pun yang membuka URL itu bisa
-mengirim perintah registrasi ke desktop Anda.
+sebagai kredensial sementara. Siapa pun yang membuka URL itu bisa mengirim
+perintah registrasi ke desktop Anda.
 
 URL tersebut sengaja ditampilkan di **log Actions** dan **Job Summary** agar Anda
 bisa membukanya. Di repo publik, keduanya bisa dibaca siapa saja — termasuk URL
-bertoken tadi. Karena itu workflow menolak berjalan di repo publik.
+bertoken tadi. Karena itu:
 
-**Fork tidak bisa dijadikan private.** Menurut
-[dokumentasi GitHub](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks),
-visibilitas fork mengikuti repo induk: fork dari repo publik selalu publik.
-Gunakan salah satu cara berikut:
+| | **Repo private (disarankan)** | **Repo publik (dengan konfirmasi)** |
+|---|---|---|
+| Menit Actions | pakai kuota (gratis: 2.000 mnt/bulan) | **tidak terbatas** (runner publik) |
+| Window otorisasi | ±30 menit | **±10 menit** |
+| PIN default `123456` | boleh (tak disarankan) | **ditolak** — wajib secret `CRD_PIN` |
+| URL form | hanya Anda (dan collaborator) | **terbaca siapa pun** |
+| Risiko pembajakan sesi | kecil | **nyata** — risiko Anda tanggung sendiri |
+| Support bila dibajak | didukung | issue ditutup (`won't fix`) |
 
-1. **Use this template → Create a new repository → Private** (paling mudah;
-   aktifkan dulu *Template repository* di Settings repo ini), atau
-2. Buat repo private baru, lalu push/import kode ini ke sana.
+Kapan repo publik masuk akal? Bila workflow tidak bisa berjalan di repo
+private Anda — kuota menit Actions habis, Actions nonaktif karena kebijakan
+org, atau Anda terlanjur memakai fork (fork dari repo publik
+[tidak bisa dijadikan private](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)).
+Di mode publik, workflow menuntut konfirmasi eksplisit: centang
+**`confirm_public`** pada form *Run workflow*, dan mitigasi otomatis aktif
+(window 10 menit, PIN non-default wajib, rate-limit submit, banner risiko di
+form).
 
 > Log repo private tetap sensitif. Jangan bagikan log, artifact, atau Job
 > Summary yang memuat URL form. Tutup tab form setelah selesai.
@@ -192,15 +209,18 @@ Tidak perlu kartu kredit, tidak perlu server, tidak perlu self-hosted runner.
 
 ## Cara pakai (5 langkah)
 
-### 1. Buat private copy
+### 1. Siapkan repo — private (disarankan) atau publik (dengan risiko)
 
-Klik **Use this template** → **Create a new repository** → pilih **Private**.
-Jangan gunakan tombol **Fork**: fork dari repo publik tetap publik dan tidak
-bisa diubah menjadi private.
+**Jalur aman:** klik **Use this template** → **Create a new repository** →
+pilih **Private**. Atau buat repo private kosong, lalu push/import kode repo
+ini ke sana.
 
-Alternatif: buat repo private kosong, lalu push/import kode repo ini ke sana.
+**Jalur publik:** fork atau repo publik juga bisa dipakai — tapi Anda harus
+mencentang **`confirm_public`** saat menjalankan workflow dan menanggung
+risikonya sendiri (lihat
+[Visibilitas repo](#visibilitas-repo-private-disarankan-publik-dengan-risiko)).
 
-### 2. Aktifkan Actions di private copy Anda
+### 2. Aktifkan Actions di repo Anda
 
 **Ini langkah yang paling sering terlewat.** GitHub bisa menonaktifkan workflow
 pada repo baru.
@@ -210,14 +230,17 @@ pada repo baru.
 
 ### 3. Jalankan workflow (tanpa input auth)
 
-1. Buka tab **Actions** di repo private Anda.
+1. Buka tab **Actions** di repo Anda.
 2. Pilih **GNOME 24.04** (atau **GNOME 26 + CRD (Wayland BETA)**) atau **Cinnamon 26** di sidebar kiri.
-3. Klik **Run workflow** (kanan atas).
+3. Klik **Run workflow** (kanan atas). **Repo publik:** centang dulu
+   **`confirm_public`** — tanpa itu workflow berhenti dengan pesan konfirmasi.
 4. Klik **Run workflow** (hijau).
 
-**Opsional — ganti PIN:** buat secret `CRD_PIN` di
+**Ganti PIN:** buat secret `CRD_PIN` di
 **Settings → Secrets and variables → Actions → New repository secret**
 (nilai: minimal 6 digit). Kalau tidak diisi, PIN default `123456`.
+**Di repo publik, `CRD_PIN` non-default wajib** — workflow menolak start
+dengan PIN default.
 
 ### 4. Buka form otorisasi & authorize
 
@@ -248,7 +271,8 @@ Lalu:
 Form menampilkan status secara live. Kalau registrasi gagal (kode salah,
 kedaluwarsa, atau sudah terpakai), **ambil kode BARU** di halaman headless lalu
 submit lagi ke form yang sama — **tidak perlu re-run workflow** selama window
-30 menit masih berjalan.
+otorisasi masih berjalan (±30 menit di repo private, ±10 menit di repo publik;
+di repo publik submit dibatasi maksimal 3x per run).
 
 Tampilan form sudah diperbarui: layout dua kolom yang responsif, tema
 **grayscale monokrom** dengan mode **Auto / Light / Dark** (tombol di kanan
@@ -260,7 +284,8 @@ untuk submit. Perintah dan kode OAuth **tidak** disimpan di browser; hanya
 preferensi bahasa/tema (`crd.lang`, `crd.theme`) yang disimpan di `localStorage`.
 
 > **Jangan bagikan URL form.** URL itu mengandung token acak dan berlaku sebagai
-> kredensial sementara selama ±30 menit.
+> kredensial sementara selama window otorisasi (±30 menit di repo private,
+> ±10 menit di repo publik).
 
 ### 5. Tunggu & connect
 
@@ -314,13 +339,15 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 > ⚠ **Peringatan Keamanan Penting**
 >
 > URL form otorisasi mengandung **token acak 128-bit** yang berlaku sebagai
-> kredensial sementara selama ±30 menit. Siapa pun yang membuka URL tersebut
-> dapat mengirim perintah registrasi ke desktop Anda. **Jangan bagikan URL form**
-> kepada siapa pun, dan tutup tab form setelah selesai.
+> kredensial sementara (±30 menit di repo private, ±10 menit di repo publik).
+> Siapa pun yang membuka URL tersebut dapat mengirim perintah registrasi ke
+> desktop Anda. **Jangan bagikan URL form** kepada siapa pun, dan tutup tab
+> form setelah selesai.
 >
-> Repo **wajib private**. Fork dari repo publik tetap publik, sehingga URL di
-> log/Job Summary bisa dibaca siapa saja. Workflow menolak berjalan di repo
-> publik; gunakan **Use this template → Private**, bukan fork.
+> **Repo private tetap disarankan.** Repo publik diizinkan hanya setelah
+> konfirmasi risiko (centang `confirm_public` saat *Run workflow*); di repo
+> publik URL di log/Job Summary terbaca siapa saja dan sesi bisa dibajak —
+> **risiko ditanggung sendiri**.
 
 ## Batasan & catatan penting
 
@@ -332,9 +359,10 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   menit lalu reconnect — jangan langsung cancel.
 - **Audio Wayland** lewat PipeWire CRD; aktifkan audio di klien dan pastikan
   volume tidak mute.
-- **Window otorisasi 30 menit.** Setelah desktop siap, form web hanya menerima
-  perintah selama 30 menit. Kalau habis, workflow gagal dan perlu dijalankan
-  ulang (cache `.deb` membuat re-run lebih cepat).
+- **Window otorisasi terbatas.** Setelah desktop siap, form web hanya menerima
+  perintah selama ±30 menit (repo private) atau ±10 menit (repo publik). Kalau
+  habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
+  lebih cepat).
 - **Cloudflare quick tunnel tidak punya SLA.** URL-nya acak dan bisa perlu
   di-refresh saat pertama dibuka. Kalau tunnel mati, workflow mencoba restart
   hingga 3 kali dan menampilkan URL baru.
@@ -344,15 +372,17 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   hosting/komputasi umum atau untuk penambangan kripto.
 - **Keamanan kredensial:**
   - URL form mengandung **token acak 128-bit**. Siapa pun yang membuka URL itu
-    selama window 30 menit bisa mengirim perintah registrasi. **Jangan
+    selama window otorisasi bisa mengirim perintah registrasi. **Jangan
     bagikan URL**, dan tutup tab form setelah selesai.
-  - Repo **wajib private**. Fork dari repo publik tetap publik, jadi log dan
-    **Job Summary** (termasuk URL bertoken) bisa dibaca siapa saja. Workflow
-    menolak berjalan di repo publik.
+  - **Repo private disarankan; repo publik = risiko sendiri.** Di repo publik,
+    log dan **Job Summary** (termasuk URL bertoken) terbaca siapa saja —
+    sesi bisa dibajak. Mode publik memaksa konfirmasi (`confirm_public`),
+    window 10 menit, PIN non-default wajib, dan submit dibatasi; tetap saja
+    risikonya tidak bisa dihilangkan dan **tidak didukung** bila sesi dibajak.
   - Kode OAuth (`--code=...`) tetap **sekali pakai**. Kode dibuat setelah desktop
     siap, jadi tidak kedaluwarsa selama instalasi.
   - Ganti PIN default `123456`. Akses CRD tetap butuh login akun Google Anda,
-    tapi PIN kuat tetap disarankan.
+    tapi PIN kuat tetap disarankan — dan **wajib** di repo publik.
 - **Hemat:** private copy tidak menerima update otomatis. Tarik perubahan dari
   repo sumber secara manual (`git pull` / import ulang) untuk mengambil
   perbaikan terbaru.
@@ -364,11 +394,13 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 | Masalah | Penyebab & solusi |
 |---|---|
 | Workflow tidak muncul di tab Actions | Actions belum di-*enable* → **Settings → Actions → General → Allow all actions**. |
-| Workflow berhenti dengan "Repository publik" | Repo masih publik. Buat private copy (**Use this template → Private**); fork publik tidak bisa dijadikan private. |
+| Workflow berhenti dengan "Konfirmasi diperlukan" | Repo publik tanpa konfirmasi risiko. Centang **`confirm_public`** di form *Run workflow* (risiko ditanggung sendiri), atau pakai private copy (**Use this template → Private**). |
 | URL form tidak muncul | Cek log step **Authorize & Register Chrome Remote Desktop (Web UI)**. Kalau ada `[FAIL] Tunnel tidak bisa dibuat`, jalankan ulang workflow (cache `.deb` terpakai). |
 | Halaman form menampilkan error Cloudflare 1033/502 | Tunnel sedang warm-up. Tunggu ±15 detik lalu refresh. Kalau tetap gagal, tunggu URL baru dari log (workflow restart tunnel otomatis). |
-| Registrasi via form gagal | Kode OAuth sudah kedaluwarsa/terpakai. Ambil perintah **baru** di <https://remotedesktop.google.com/headless>, lalu submit lagi ke form yang sama. Tidak perlu re-run selama window 30 menit. |
-| Window 30 menit habis | Workflow berhenti. Jalankan ulang; cache `.deb` membuat instalasi jauh lebih cepat. |
+| Registrasi via form gagal | Kode OAuth sudah kedaluwarsa/terpakai. Ambil perintah **baru** di <https://remotedesktop.google.com/headless>, lalu submit lagi ke form yang sama. Tidak perlu re-run selama window otorisasi. |
+| Submit ditolak "Terlalu banyak percobaan"/"Batas percobaan" | Anda di repo publik: submit di-rate-limit (10/menit) dan dibatasi 3x per run. Tunggu ±1 menit, atau re-run workflow. |
+| Workflow berhenti "Mode publik menuntut CRD_PIN non-default" | Repo publik menolak PIN `123456`. Buat secret **`CRD_PIN`** (min. 6 digit, bukan 123456) di **Settings → Secrets and variables → Actions**, lalu re-run. |
+| Window otorisasi habis | Workflow berhenti. Jalankan ulang; cache `.deb` membuat instalasi jauh lebih cepat. |
 | GNOME 26 Wayland: layar blank setelah connect | Host CRD bisa crash saat EI reconnect (`gnome_remote_desktop_session.cc:319`). Tunggu 1–2 menit lalu reconnect; watchdog me-restart host otomatis. Kalau persisten, lihat [troubleshooting #15](docs/troubleshooting.md#15-wayland-layar-hitamblank-setelah-connect) atau pakai GNOME 24.04. |
 | GNOME 26 Wayland: audio tidak terdengar | Aktifkan audio di klien CRD dan cek volume; lihat [troubleshooting #16](docs/troubleshooting.md#16-audio-tidak-terdengar-di-wayland). |
 | Device tidak muncul di daftar Remote Access | Tunggu sampai log `[OK] CHROME REMOTE DESKTOP READY` muncul. Kalau masih tidak ada, refresh halaman dan cek service: `systemctl status chrome-remote-desktop@runner`. |
