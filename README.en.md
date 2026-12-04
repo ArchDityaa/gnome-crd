@@ -228,6 +228,11 @@ new repo.
 
 ### 3. Run the workflow (no auth input)
 
+**Public repo — create the `CRD_PIN` secret FIRST, before running.** The
+workflow validates the PIN at the very start of the job and stops within
+seconds if the secret is missing (the default PIN `123456` is rejected).
+Skip this and the run fails fast — no installation time wasted.
+
 1. Open the **Actions** tab in your repo.
 2. Select **GNOME 24.04** (or **GNOME 26 + CRD (Wayland BETA)**) or **Cinnamon 26** in the left sidebar.
 3. Click **Run workflow** (top right). **Public repo:** tick
@@ -239,7 +244,8 @@ new repo.
 **Settings → Secrets and variables → Actions → New repository secret**
 (value: at least 6 digits). If unset, the default PIN is `123456`.
 **On a public repo a non-default `CRD_PIN` is mandatory** — the workflow
-refuses to start with the default PIN.
+refuses to start with the default PIN (fail-fast validation at the beginning
+of the job).
 
 ### 4. Open the auth form and authorize
 

@@ -34,6 +34,13 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 > workflow*. Centang input itu (risiko mode publik Anda tanggung sendiri),
 > atau pakai private copy (**Use this template → Private**).
 
+> **Kalau workflow berhenti cepat (detik pertama) dengan pesan
+> "CRD_PIN wajib di mode publik":** itu validasi fail-fast — repo publik
+> menolak PIN default `123456` **sebelum instalasi berjalan** supaya waktu
+> Anda tidak terbuang. Buat secret `CRD_PIN` (min. 6 digit, bukan 123456) di
+> **Settings → Secrets and variables → Actions**, lalu re-run. Cek yang sama
+> juga ada di step otorisasi sebagai lapisan kedua (defense-in-depth).
+
 ---
 
 ## 2. URL form otorisasi tidak muncul / error Cloudflare
@@ -146,6 +153,8 @@ Nama device yang muncul adalah **gnome** (workflow GNOME) atau **cinnamon**
 ## 5. Tidak bisa connect / PIN ditolak
 
 - PIN default adalah `123456`. Kalau Anda set secret `CRD_PIN`, pakai nilai itu
+  (di repo publik, secret `CRD_PIN` non-default **wajib** — PIN default
+  ditolak sejak awal job).
   (minimal 6 digit).
 - Halaman CRD kadang butuh beberapa detik setelah device muncul; coba lagi.
 - Kalau PIN salah terus, hentikan workflow, jalankan ulang, lalu registrasi
