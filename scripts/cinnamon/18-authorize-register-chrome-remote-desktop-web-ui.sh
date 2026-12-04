@@ -21,9 +21,33 @@ TIMEOUT_MINUTES=30
 export CRD_WEB_DESKTOP="Cinnamon"
 export CRD_WEB_DEVICE="cinnamon"
 
+# Mode publik: URL form (ber-token) terbaca siapa pun di log/Job Summary
+# publik, sehingga sesi bisa dibajak. Risiko sudah dikonfirmasi user lewat
+# input "confirm_public" di workflow. Mitigasi di sini:
+#   - window otorisasi dipangkas 30 -> 10 menit,
+#   - PIN default ditolak (lihat cek CRD_PIN di bawah),
+#   - banner peringatan ekstra di log + Job Summary (announce_url).
+REPO_PUBLIC="${REPO_PUBLIC:-false}"
+if [ "$REPO_PUBLIC" = "true" ]; then
+  TIMEOUT_MINUTES=10
+  echo -e "${C_YELLOW}[INFO] Mode publik: window otorisasi dipangkas jadi ${TIMEOUT_MINUTES} menit.${C_NC}"
+fi
+
 if [ ! -f "$SERVER" ]; then
   echo -e "${C_RED}[FAIL] scripts/crd-web-auth.py tidak ditemukan (checkout gagal).${C_NC}"
   exit 1
+fi
+
+# Mode publik: PIN default 123456 terlalu mudah ditebak bila URL form bocor.
+# Wajib secret CRD_PIN non-default sebelum server form dinyalakan.
+if [ "$REPO_PUBLIC" = "true" ]; then
+  if [ -z "${CRD_PIN:-}" ] || [ "${CRD_PIN:-}" = "123456" ]; then
+    echo -e "${C_RED}[FAIL] Mode publik menuntut CRD_PIN non-default.${C_NC}"
+    echo -e "${C_RED}  Buat secret CRD_PIN (min. 6 digit, bukan 123456) di${C_NC}"
+    echo -e "${C_RED}  Settings > Secrets and variables > Actions, lalu re-run.${C_NC}"
+    exit 1
+  fi
+  echo -e "${C_YELLOW}[INFO] Mode publik: CRD_PIN non-default terverifikasi.${C_NC}"
 fi
 
 rm -rf "$STATE_DIR"
@@ -34,6 +58,7 @@ CRD_WEB_TOKEN="$(openssl rand -hex 16)"
 export CRD_WEB_STATE="$STATE_DIR"
 export CRD_WEB_PORT="$PORT"
 export CRD_WEB_TOKEN
+export CRD_WEB_PUBLIC="$REPO_PUBLIC"
 TOKEN="$CRD_WEB_TOKEN"
 DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
 
@@ -116,6 +141,10 @@ announce_url() {
   echo "=============================================================="
   echo -e "${C_GREEN}      [OK] FORM OTORISASI SIAP${C_NC}"
   echo "=============================================================="
+  if [ "$REPO_PUBLIC" = "true" ]; then
+    echo -e "${C_RED}      [WARN] MODE PUBLIK: URL ini terbaca siapa pun di log/Summary.${C_NC}"
+    echo -e "${C_RED}      [WARN] Siapa pun bisa membajak sesi Anda. Jangan bagikan URL.${C_NC}"
+  fi
   echo -e "      [INFO] URL   : ${url}/${TOKEN}/"
   echo -e "      [INFO] Batas : ${TIMEOUT_MINUTES} menit"
   echo ""
@@ -129,6 +158,15 @@ announce_url() {
   echo ""
   echo "::notice title=CRD Authorization::Buka ${url}/${TOKEN}/ lalu paste perintah Chrome Remote Desktop."
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+    if [ "$REPO_PUBLIC" = "true" ]; then
+      {
+        echo "> [!CAUTION]"
+        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL di bawah terbaca"
+        echo "> siapa pun di log/Job Summary publik. Orang lain bisa membajak"
+        echo "> sesi Anda. Jangan bagikan URL; tutup tab form setelah selesai."
+        echo ""
+      } >> "$GITHUB_STEP_SUMMARY"
+    fi
     {
       echo "## 🔐 Otorisasi Chrome Remote Desktop"
       echo ""

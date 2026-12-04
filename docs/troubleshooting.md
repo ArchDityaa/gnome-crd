@@ -8,9 +8,10 @@ Panduan lengkap untuk masalah yang paling sering muncul saat menjalankan
 > (`--code=...`), atau PIN Anda ke issue/log publik. Cukup potongan log yang
 > relevan.
 >
-> **Repo wajib private.** Workflow menampilkan URL form bertoken di log/Job
-> Summary dan menolak berjalan bila repo masih publik. Fork dari repo publik
-> tetap publik; gunakan **Use this template → Private**.
+> **Repo private tetap disarankan.** Workflow menampilkan URL form bertoken di
+> log/Job Summary. Repo publik diizinkan hanya setelah konfirmasi risiko
+> (centang `confirm_public` saat *Run workflow*) — di repo publik URL terbaca
+> siapa pun dan risiko pembajakan sesi **Anda yang tanggung**.
 
 ---
 
@@ -28,9 +29,10 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 > workflow ada di branch default. Setelah membuat private copy + enable Actions,
 > tombol tersebut langsung tersedia.
 
-> **Kalau workflow langsung berhenti dengan pesan "Repository publik":** repo
-> masih publik. Buat private copy (**Use this template → Private**); fork dari
-> repo publik tidak bisa dijadikan private.
+> **Kalau workflow langsung berhenti dengan pesan "Konfirmasi diperlukan":**
+> repo Anda publik dan input `confirm_public` belum dicentang saat *Run
+> workflow*. Centang input itu (risiko mode publik Anda tanggung sendiri),
+> atau pakai private copy (**Use this template → Private**).
 
 ---
 
@@ -59,10 +61,11 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 4. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
    URL publik akan **berubah**; URL baru dicetak di log dan Job Summary. Token
    tetap sama, tetapi URL lama tidak bisa dipakai lagi.
-5. **Window 30 menit habis.** Workflow berhenti dan meninggalkan status
+5. **Window otorisasi habis.** Workflow berhenti dan meninggalkan status
    `timeout`. Jalankan ulang workflow; cache membuat re-run lebih cepat.
 
-> URL form hanya berlaku ±30 menit. Jangan menutup tab form sebelum registrasi
+> URL form hanya berlaku selama window otorisasi (±30 menit repo private,
+> ±10 menit repo publik). Jangan menutup tab form sebelum registrasi
 > selesai; kalau tab tertutup, buka lagi URL yang sama selama window masih ada.
 
 > Form punya toggle bahasa **ID/EN** dan tema **Auto/Light/Dark** di header;
@@ -100,7 +103,9 @@ kadaluarsa. Bisa juga karena:
 5. Paste ke form yang sama, lalu submit lagi.
 
 Workflow akan mencoba mendaftarkan kode baru itu. Anda bisa mengulang selama
-window **30 menit** masih berjalan. Tidak perlu re-run workflow.
+window otorisasi masih berjalan (±30 menit repo private, ±10 menit repo
+publik; submit di repo publik dibatasi maksimal 3x per run). Tidak perlu
+re-run workflow.
 
 Kalau window sudah habis atau tunnel sudah tidak ada, jalankan ulang workflow.
 Cache `.deb` sudah tersimpan sebelum registrasi, jadi re-run jauh lebih cepat.
@@ -178,7 +183,7 @@ menghitung sisa waktu dari awal job lalu tidur sampai mendekati batas itu
 (bukan `sleep 21600` tetap), setelah itu runner dimatikan.
 
 Simpan pekerjaan Anda ke GitHub/cloud sebelum berakhir — VM tidak memiliki
-penyimpanan permanen. Ingat juga bahwa window otorisasi 30 menit memakai waktu
+penyimpanan permanen. Ingat juga bahwa window otorisasi memakai waktu
 dari batas 6 jam yang sama.
 
 ---
@@ -292,7 +297,7 @@ default:
 Untuk workflow **GNOME 24.04**, **Cinnamon 26**, dan **Wayland BETA**:
 
 - Registrasi gagal karena kode auth → **tidak perlu re-run**; ambil kode baru
-  dan submit lagi di form selama window 30 menit.
+  dan submit lagi di form selama window otorisasi masih berjalan.
 - Window otorisasi habis atau tunnel gagal → baru lakukan re-run.
 
 > Workflow lama `gnome.yml` sudah dihapus dari repo.
