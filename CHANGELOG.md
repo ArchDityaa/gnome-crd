@@ -5,6 +5,19 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Validasi `CRD_PIN` mode publik kini fail-fast di awal job** (step
+  `Validasi CRD_PIN (mode publik)` sebelum checkout, di ketiga workflow).
+  Sebelumnya penolakan PIN default hanya terjadi di step otorisasi — setelah
+  4–40 menit instalasi (lihat run 47251661711), sehingga user baru tahu butuh
+  secret setelah run terbuang. Sekarang run tanpa secret `CRD_PIN` (atau masih
+  `123456`) gagal dalam hitungan detik dengan instruksi lengkap. Cek di script
+  authorize tetap ada sebagai defense-in-depth. Deskripsi input
+  `confirm_public` dan banner Job Summary kini juga menyebut kewajiban
+  `CRD_PIN`; README/FAQ/troubleshooting menegaskan urutan "buat secret dulu,
+  baru Run".
+
 ## [1.1.0] - 2026-12-04
 
 ### Changed

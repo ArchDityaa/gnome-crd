@@ -50,7 +50,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_public:
-        description: "Jalankan di repo PUBLIK — saya paham risikonya (URL form bisa dibaca siapa pun, sesi bisa dibajak)."
+        description: "Jalankan di repo PUBLIK — saya paham risikonya (URL form bisa dibaca siapa pun, sesi bisa dibajak). Wajib: secret CRD_PIN non-default."
         type: boolean
         default: false
 
@@ -92,7 +92,28 @@ jobs:
           > dibaca **siapa pun**. Orang lain bisa mendaftarkan desktop ini ke
           > akun Google-nya lebih dulu dan membajak sesi. Gunakan PIN
           > non-default dan jangan bagikan URL form.
+          >
+          > **Wajib: secret `CRD_PIN` non-default** (PIN `123456` ditolak di
+          > repo publik) — dibuat di Settings > Secrets and variables > Actions.
           EOF
+
+      # Fail-fast mode publik: PIN default ditolak SEBELUM instalasi berjalan.
+      # Tanpa ini, user baru tahu butuh CRD_PIN setelah 20-40 menit instalasi
+      # (lihat run 47251661711). Secret dibaca lewat env, bukan `if:`, supaya
+      # eksplisit dan tidak bocor (GitHub otomatis men-mask secret di log).
+      - name: Validasi CRD_PIN (mode publik)
+        if: ${{ !github.event.repository.private }}
+        env:
+          REPO_PUBLIC: ${{ !github.event.repository.private }}
+          CRD_PIN: ${{ secrets.CRD_PIN }}
+        run: |
+          if [ "$REPO_PUBLIC" = "true" ]; then
+            if [ -z "$CRD_PIN" ] || [ "$CRD_PIN" = "123456" ]; then
+              echo "::error title=CRD_PIN wajib di mode publik::Repo publik menolak PIN default. Buat secret CRD_PIN (min. 6 digit, bukan 123456) di Settings > Secrets and variables > Actions, lalu re-run."
+              exit 1
+            fi
+            echo "[OK] Mode publik: CRD_PIN non-default terverifikasi."
+          fi
 
       - name: Checkout repository (for scripts/)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

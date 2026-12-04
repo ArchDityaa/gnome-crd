@@ -230,6 +230,11 @@ pada repo baru.
 
 ### 3. Jalankan workflow (tanpa input auth)
 
+**Repo publik — buat secret `CRD_PIN` DULU sebelum Run.** Workflow memvalidasi
+PIN di awal job dan berhenti dalam hitungan detik bila secret belum ada
+(menolak PIN default `123456`). Bila Anda skip ini, run gagal cepat — tidak
+usah menunggu instalasi.
+
 1. Buka tab **Actions** di repo Anda.
 2. Pilih **GNOME 24.04** (atau **GNOME 26 + CRD (Wayland BETA)**) atau **Cinnamon 26** di sidebar kiri.
 3. Klik **Run workflow** (kanan atas). **Repo publik:** centang dulu
@@ -240,7 +245,7 @@ pada repo baru.
 **Settings → Secrets and variables → Actions → New repository secret**
 (nilai: minimal 6 digit). Kalau tidak diisi, PIN default `123456`.
 **Di repo publik, `CRD_PIN` non-default wajib** — workflow menolak start
-dengan PIN default.
+dengan PIN default (validasi fail-fast di awal job).
 
 ### 4. Buka form otorisasi & authorize
 

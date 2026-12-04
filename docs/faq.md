@@ -32,10 +32,12 @@ Kalau ketiganya menghalangi dan Anda tetap ingin jalan, ada dua jalan keluar:
 
 - **Tetap private:** buat repo baru lewat **Use this template → Create a new
   repository → Private**, aktifkan Actions, lalu jalankan.
-- **Publik dengan risiko:** jalankan workflow di repo publik, centang
-  **`confirm_public`**, buat secret **`CRD_PIN`** non-default, dan pahami bahwa
-  URL form di log publik bisa dipakai orang lain untuk membajak sesi Anda
-  (lihat README bagian *Visibilitas repo*).
+- **Publik dengan risiko:** buat dulu secret **`CRD_PIN`** non-default
+  (min. 6 digit, bukan `123456` — validasi **fail-fast** di awal job menolak
+  run tanpa secret ini, jadi gagal dalam hitungan detik, bukan setelah
+  instalasi), lalu jalankan workflow di repo publik dengan centang
+  **`confirm_public`**, dan pahami bahwa URL form di log publik bisa dipakai
+  orang lain untuk membajak sesi Anda (lihat README bagian *Visibilitas repo*).
 
 ## Berapa lama sesi bisa hidup?
 
@@ -83,7 +85,9 @@ build menggantung lama. Pakai `.deb`, Flatpak, atau versi resmi dari vendor
 
 Buat repository secret bernama `CRD_PIN` dengan nilai minimal 6 digit
 (**Settings → Secrets and variables → Actions → New repository secret**).
-Kalau tidak diisi, PIN default `123456`.
+Kalau tidak diisi, PIN default `123456`. **Di repo publik, secret ini wajib dan
+PIN `123456` ditolak** — validasi fail-fast di awal job menggagalkan run dalam
+hitungan detik bila secret belum ada atau masih default.
 
 ## Kenapa nama device-nya "gnome" / "cinnamon"?
 
