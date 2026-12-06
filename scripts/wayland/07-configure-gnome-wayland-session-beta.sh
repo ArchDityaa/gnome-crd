@@ -115,5 +115,5 @@ if ! systemctl cat chrome-remote-desktop@runner.service | grep -q 'CHROME_REMOTE
 fi
 
 ok "Environment user manager: Wayland"
-ok "GNOME Shell headless (virtual monitor 1920x1080) · CRD drop-in Wayland"
+ok "GNOME Shell headless (virtual monitor 1280x720) · CRD drop-in Wayland"
 step_done

@@ -126,7 +126,7 @@ GNOME 26 + CRD (Wayland BETA).
 |---|---|
 | **GNOME Desktop** | Full `ubuntu` GNOME session (not XFCE) — `GNOME 24.04` workflow |
 | **Cinnamon Desktop** | Cinnamon 6.4 X11 + Nemo + Muffin — `Cinnamon 26` workflow |
-| **GNOME 26 Wayland (verified)** | Headless GNOME Shell 50 on Ubuntu 26.04, 1920x1080 virtual monitor, AV1/~60 fps video, PipeWire audio, animations on — [details](docs/wayland-crd.md) |
+| **GNOME 26 Wayland (verified)** | Headless GNOME Shell 50 on Ubuntu 26.04, 1280x720 virtual monitor, AV1/~60 fps video, PipeWire audio, animations on — [details](docs/wayland-crd.md) |
 | **Google Chrome** | Ready to sign in to your Google account |
 | **VS Code** | `code` |
 | **OpenCode CLI + Desktop** | CLI at `/usr/local/bin/opencode`, plus the desktop app |
@@ -160,7 +160,7 @@ overrides never apply.
 
 [`gnome26-wayland-beta.yml`](.github/workflows/gnome26-wayland-beta.yml) runs a
 **headless GNOME Shell 50 Wayland** session on the `ubuntu-26.04` runner with a
-`1920x1080` virtual monitor and a vanilla desktop. Verified on **7 November
+`1280x720` virtual monitor and a vanilla desktop. Verified on **7 November
 2026** ([run 42378799566](https://github.com/ArchDityaa/gnome-crd/actions/runs/42378799566)):
 
 - **AV1 video at ~60 fps** (adaptive to client/network),
@@ -405,7 +405,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 | GNOME 26 Wayland: no audio | Enable audio in the CRD client and check the volume; see [troubleshooting #16](docs/troubleshooting.md#16-audio-tidak-terdengar-di-wayland). |
 | Device not shown in Remote Access | Wait until the log shows `[OK] CHROME REMOTE DESKTOP READY`. If it's still missing, refresh the page and check `systemctl status chrome-remote-desktop@runner`. |
 | Session drops while updating packages | You used plain `apt upgrade`. Use `sudo safe-upgrade`. |
-| Odd resolution / small screen | X11 variants lock to `1024x768` (native `dummy` driver mode); Wayland BETA uses a `1920x1080` virtual monitor. Adjust via *Settings → Displays*. |
+| Odd resolution / small screen | All variants use `1280x720` (16:9): X11 registers the mode via `xrandr`/RandR, Wayland uses a `1280x720` virtual monitor. Adjust via *Settings → Displays*. |
 | `virt-manager`: libvirt "Permission denied" | Log out and back in to the desktop session, or run VMs via GNOME Boxes (GNOME variant). |
 | GNOME Boxes: **"No KVM!"** when creating a VM | Ubuntu 26.04 patches libvirt's default URI to `qemu:///system` (LP #2027838), while Boxes runs `virsh capabilities` without `-c`. The workflow writes `~/.config/libvirt/libvirt.conf` (`uri_default = "qemu:///session"`); see [troubleshooting #9](docs/troubleshooting.md#9-virt-manager--gnome-boxes-bermasalah). |
 | Cinnamon: black screen after connecting | Try the `cinnamon2d` fallback: change the `exec` line in `~/.chrome-remote-desktop-session` to `exec /usr/bin/cinnamon-session --session cinnamon2d`, then restart `chrome-remote-desktop@runner`. |

@@ -195,12 +195,14 @@ Bisa, jalankan workflow beberapa kali. Tapi perhatikan batas bersamaan akun
 GitHub dan pastikan sumber daya runner mencukupi. Setiap run adalah mesin
 terpisah.
 
-## Kenapa resolusi terkunci 1024x768?
+## Kenapa resolusi terkunci 1280x720?
 
-Workflow varian X11 (GNOME 24.04 & Cinnamon 26) mengunci resolusi `1024x768`,
-mode native driver grafis `dummy` pada sesi CRD headless. Mode ini dipilih agar
-stabil dan tahan saat shell di-reload. Ubah lewat **Settings → Displays** untuk
-kebutuhan sementara. Workflow Wayland BETA berbeda: virtual monitor 1920x1080.
+Semua workflow memakai resolusi `1280x720` (16:9). Varian X11 (GNOME 24.04 &
+Cinnamon 26) mendaftarkan mode ini lewat `xrandr`/RandR pada sesi CRD headless
+lalu menerapkannya, sehingga tetap konsisten saat shell di-reload. Workflow
+Wayland BETA memakai virtual monitor `1280x720` langsung di GNOME Shell. Rasio
+16:9 dipilih agar klien modern tidak perlu scaling dan beban encode lebih
+ringan. Ubah lewat **Settings → Displays** untuk kebutuhan sementara.
 
 ## Bagaimana memperbarui private copy saya dengan perbaikan terbaru?
 
@@ -231,7 +233,7 @@ tersimpan sehingga run berikutnya (dan re-run) jauh lebih cepat.
   Catppuccin + wallpaper + shortcut di Desktop.
 - **`gnome26-wayland-beta.yml` (GNOME 26 + CRD, Wayland BETA)** — eksperimental,
   runner `ubuntu-26.04`, GNOME Shell Wayland headless, desktop **vanilla**
-  (tanpa tema/shortcut, wallpaper default), virtual monitor 1920x1080.
+  (tanpa tema/shortcut, wallpaper default), virtual monitor 1280x720.
 - Alur lama `gnome.yml` sudah **dihapus** dari repo.
 
 ## Kenapa animasi Cinnamon tidak muncul di sesi CRD?
@@ -279,7 +281,7 @@ gunakan workflow **GNOME 24.04 (X11)**.
 CRD menegosiasikan codec dan frame rate secara **adaptif**. Pada sesi uji
 teramati **AV1 ±60 fps** di Wi-Fi 5G. Jika klien/CPU tidak mendukung AV1, CRD
 memakai codec lain yang tersedia (mis. VP8/VP9/H.264). Fps dipengaruhi jaringan,
-kemampuan decode klien, resolusi 1920x1080, dan beban CPU runner (software
+kemampuan decode klien, resolusi 1280x720, dan beban CPU runner (software
 rendering).
 
 ## Apakah audio ikut lewat Chrome Remote Desktop?

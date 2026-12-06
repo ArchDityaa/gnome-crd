@@ -61,8 +61,8 @@ else
 fi
 
 if grep -q -- "--headless" /etc/systemd/user/org.gnome.Shell@.service.d/10-headless-beta.conf 2>/dev/null &&
-   grep -q -- "--virtual-monitor 1920x1080" /etc/systemd/user/org.gnome.Shell@.service.d/10-headless-beta.conf 2>/dev/null; then
-  ok "Headless + virtual monitor 1920x1080"
+   grep -q -- "--virtual-monitor 1280x720" /etc/systemd/user/org.gnome.Shell@.service.d/10-headless-beta.conf 2>/dev/null; then
+  ok "Headless + virtual monitor 1280x720"
 else
   warn "Override headless / virtual monitor tidak sesuai"
 fi

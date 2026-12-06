@@ -16,9 +16,11 @@ export NO_AT_BRIDGE=1
 # Matikan DPMS + screensaver X11 (lapisan kedua setelah dconf).
 xset s off -dpms s noblank 2>/dev/null || true
 
-# Auto-detect display dan set 1024x768.
+# Auto-detect display dan set 1280x720 (16:9).
 # CRD selalu start Xorg di display >= 20 dan sudah export DISPLAY +
-# XAUTHORITY ke session. Retry loop karena Xorg bisa belum siap.
+# XAUTHORITY ke session. Mode didaftarkan lewat xrandr bila belum ada
+# (RandR 1.2 pada dummy/Xvfb) agar konsisten di semua mode awal.
+# Retry loop karena Xorg bisa belum siap.
 DISP=""
 OUTPUT=""
 for try in 1 2 3 4 5 6 7 8 9 10; do
@@ -31,12 +33,13 @@ for try in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
 done
 if [ -n "$OUTPUT" ] && [ -n "$DISP" ]; then
-  MODE=$(xrandr --display "$DISP" 2>/dev/null | grep -oE "1024x768(_[0-9.]+)?" | head -n1)
-  if [ -n "$MODE" ]; then
-    xrandr --display "$DISP" --output "$OUTPUT" --mode "$MODE" 2>/dev/null || true
-  else
+  MODE=1280x720
+  # Daftarkan mode bila belum tersedia. Dotclock 0 + timing nol adalah pola
+  # yang dipakai CRD sendiri untuk dummy/Xvfb (RandR 1.2), jadi aman.
+  xrandr --display "$DISP" --newmode "$MODE" 0 1280 0 0 0 720 0 0 0 2>/dev/null || true
+  xrandr --display "$DISP" --addmode "$OUTPUT" "$MODE" 2>/dev/null || true
+  xrandr --display "$DISP" --output "$OUTPUT" --mode "$MODE" 2>/dev/null || \
     xrandr --display "$DISP" --output "$OUTPUT" --auto 2>/dev/null || true
-  fi
 fi
 
 # Fallback diagnosis layar hitam: ganti baris di bawah dengan
