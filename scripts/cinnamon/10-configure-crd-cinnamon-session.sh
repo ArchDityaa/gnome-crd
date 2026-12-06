@@ -39,7 +39,7 @@ sudo chown runner:runner \
 sudo chmod +x \
   /home/runner/.chrome-remote-desktop-session
 
-echo -e "${C_YELLOW}[INFO] Creating autostart fallback (set-resolution.sh re-apply 1024x768 after Cinnamon/Muffin start)...${C_NC}"
+echo -e "${C_YELLOW}[INFO] Creating autostart fallback (set-resolution.sh re-apply 1280x720 after Cinnamon/Muffin start)...${C_NC}"
 sudo install -D -m 0755 "$REPO_ROOT/scripts/cinnamon/set-resolution.sh" /usr/local/bin/set-resolution.sh
 sudo chmod +x /usr/local/bin/set-resolution.sh
 sudo -u runner mkdir -p /home/runner/.config/autostart

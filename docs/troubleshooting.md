@@ -199,11 +199,11 @@ dari batas 6 jam yang sama.
 
 ## 8. Resolusi layar aneh / terlalu kecil
 
-Workflow varian X11 (GNOME 24.04 & Cinnamon 26) mengunci resolusi **1024x768**,
-mode native driver `dummy` pada sesi CRD headless (jadi tahan re-attach). Wayland
-BETA memakai virtual monitor **1920x1080**. Ubah sementara lewat
-**Settings → Displays**, atau sesuaikan nilai `WANT=` di
-`/usr/local/bin/set-resolution.sh` dan `1024x768` di
+Semua varian memakai resolusi **1280x720** (16:9). Varian X11 (GNOME 24.04 &
+Cinnamon 26) mendaftarkan mode lewat `xrandr`/RandR pada sesi CRD headless,
+sedangkan Wayland BETA memakai virtual monitor **1280x720**. Ubah sementara
+lewat **Settings → Displays**, atau sesuaikan nilai `WANT=` di
+`/usr/local/bin/set-resolution.sh` dan `1280x720` di
 `~/.chrome-remote-desktop-session` bila Anda ingin permanen.
 
 ---
@@ -491,6 +491,6 @@ re-run workflow.
   dan jangan menjalankan banyak aplikasi berat di sesi.
 - **Runner.** Rendering memakai software (llvmpipe). Beban CPU tinggi di sesi
   (build, VM, banyak animasi) menurunkan fps. Cek dengan `top`/`htop`.
-- **Resolusi** tetap 1920x1080 (virtual monitor), bukan resolusi dinamis.
+- **Resolusi** tetap 1280x720 (virtual monitor), bukan resolusi dinamis.
 - Animasi sengaja dipaksa aktif lewat `force_animations`; jika terasa berat,
   nonaktifkan ekstensi `force-animations@software-rendering` lewat Extensions.

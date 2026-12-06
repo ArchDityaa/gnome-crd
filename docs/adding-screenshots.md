@@ -71,7 +71,7 @@ Lampirkan gambar ke chat/issue/PR, lalu pemelihara repo yang memasangnya.
 Supaya README tetap cepat di-load dan terlihat rapi:
 
 - **Format:** PNG (default `gnome-screenshot`) atau WebP.
-- **Lebar:** maksimal ~1600 px (CRD berjalan 1024x768, jadi sudah pas).
+- **Lebar:** maksimal ~1600 px (CRD berjalan 1280x720, jadi sudah pas).
 - **Ukuran file:** usahakan < 500 KB per gambar.
 - **Lokasi:** `docs/images/`.
 - **Penamaan:** huruf kecil, pakai tanda hubung.

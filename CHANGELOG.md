@@ -7,6 +7,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Resolusi desktop diseragamkan ke `1280x720` (16:9) di semua varian.**
+  Varian X11 (GNOME 24.04 & Cinnamon 26) kini mendaftarkan mode `1280x720`
+  lewat `xrandr`/RandR lalu menerapkannya (sebelumnya terkunci `1024x768`),
+  dan Wayland BETA memakai virtual monitor `1280x720` (sebelumnya
+  `1920x1080`). Rasio 16:9 menghindari scaling di klien modern dan menekan
+  beban encode, menjawab keluhan performa pada layar kecil. README (ID/EN),
+  FAQ, troubleshooting, guide Wayland, dan panduan screenshot ikut
+  diperbarui.
 - **Validasi `CRD_PIN` mode publik kini fail-fast di awal job** (step
   `Validasi CRD_PIN (mode publik)` sebelum checkout, di ketiga workflow).
   Sebelumnya penolakan PIN default hanya terjadi di step otorisasi — setelah

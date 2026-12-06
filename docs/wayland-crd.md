@@ -51,7 +51,7 @@ PIN CRD default `123456` di repo private; **di repo publik PIN default ditolak**
 
 | Aspek | Hasil | Catatan |
 |---|---|---|
-| Desktop | GNOME Shell **50.1** Wayland headless | Virtual monitor `1920x1080` |
+| Desktop | GNOME Shell **50.1** Wayland headless | Virtual monitor `1280x720` |
 | Akses | Chrome Remote Desktop **157.0.8103.19** | Mode `CHROME_REMOTE_DESKTOP_USE_WAYLAND=GNOME` |
 | Codec video | **AV1** | Teramati di klien CRD; negosiasi adaptif |
 | Frame rate | **±60 fps** | Diamati pada Wi-Fi 5G; tergantung klien/jaringan |
@@ -114,7 +114,7 @@ dirender oleh compositor Wayland.
 Bukti pendukung:
 
 - Run: <https://github.com/ArchDityaa/gnome-crd/actions/runs/42378799566>
-- Artifact: `desktop-proof-42378799566` (PNG 1920x1080 + WebM)
+- Artifact: `desktop-proof-42378799566` (PNG + WebM)
 - Log workflow menandai `[OK] CHROME REMOTE DESKTOP READY`,
   `[OK] Wallpaper + tampilan default Ubuntu`, dan `[HEARTBEAT]` keep-alive.
 
@@ -139,7 +139,7 @@ flowchart LR
 Alur singkat:
 
 1. systemd user unit menjalankan
-   `gnome-shell --mode=ubuntu --wayland --headless --virtual-monitor 1920x1080`.
+   `gnome-shell --mode=ubuntu --wayland --headless --virtual-monitor 1280x720`.
 2. Drop-in CRD menyalakan mode Wayland:
    `CHROME_REMOTE_DESKTOP_USE_WAYLAND=GNOME`, `XDG_SESSION_TYPE=wayland`,
    serta software rendering (`LIBGL_ALWAYS_SOFTWARE=1`).
@@ -254,13 +254,12 @@ bukan indikator wallpaper.
   memakai codec lain yang tersedia (mis. VP8/VP9/H.264) — kualitas dan fps
   mengikuti negosiasi.
 - **±60 fps**: teramati di Wi-Fi 5G. Faktor yang memengaruhi: bandwidth dan
-  latency jaringan, kemampuan decode klien, resolusi 1920x1080, serta beban CPU
+  latency jaringan, kemampuan decode klien, resolusi 1280x720, serta beban CPU
   runner (rendering software).
 - **Software rendering**: runner tanpa GPU memakai llvmpipe. Karena itu
   `LIBGL_ALWAYS_SOFTWARE=1`/`MUTTER_DEBUG_FORCE_SOFTWARE_RENDER=1` diset dan
   animasi dipaksa aktif lewat ekstensi.
-- **Resolusi**: virtual monitor tetap `1920x1080` (bukan resolusi dinamis
-  seperti jalur X11).
+- **Resolusi**: virtual monitor tetap `1280x720` (fixed, bukan resolusi dinamis).
 
 Tips bila fps turun: gunakan jaringan kabel/5G yang stabil, tutup tab berat di
 klien, pastikan hardware acceleration browser aktif, dan hindari menjalankan
@@ -376,7 +375,8 @@ ls -S /run/user/$(id -u runner) | grep wayland
 **Solusi:**
 
 1. Pastikan file override `10-headless-beta.conf` memakai
-   `--virtual-monitor 1920x1080` (bukan `1280x720`).
+   `--virtual-monitor 1280x720` (jangan biarkan 1920x1080 — lebih berat dan
+   memicu lag pada klien/layar kecil).
 2. Cek log shell: `journalctl --user -u org.gnome.Shell@ubuntu.service -n 100`.
 3. Jika sessi baru dan dialog Welcome masih menyala, tunggu 1–2 menit lalu
    reconnect.
@@ -457,7 +457,7 @@ run, lalu job berakhir. Untuk sesi lebih lama, jalankan ulang workflow.
   `no more input formats`; mapping `video.convert` di PipeWire CRD membantu
   menyediakan adapter.
 - **Batas 6 jam per run**, instance sekali pakai, dan virtual monitor tetap
-  `1920x1080`.
+  `1280x720`.
 - **AV1/60 fps tidak dijamin.** Adaptif terhadap klien, jaringan, dan CPU.
 - **HDR belum didukung** pada kombinasi ini.
 - **Dialog Welcome GNOME** muncul pada login pertama sesi baru; tutup dengan
@@ -481,7 +481,8 @@ run, lalu job berakhir. Untuk sesi lebih lama, jalankan ulang workflow.
   terbaru dan pastikan `scripts/lib/authorize-register.sh` memakai validasi
   kanonikan (hanya ambil `--code`, validasi allowlist, bangun ulang perintah),
   bukan blocklist, dan jangan menyisakan `FALLBACK_CMD` / `crd_host_command`.
-- Perubahan resolusi Wayland (`1280x720` → `1920x1080`) dan `artifacts/` di
+- Resolusi Wayland kini `1280x720` (turun dari `1920x1080`) agar beban encode
+  lebih ringan dan klien 16:9 tidak perlu scaling; `artifacts/` di
   `.gitignore` sudah di-merge lewat PR #14.
 - Action pinning (checkout v7, cache v6.1, upload-artifact v7.0.2) sudah
   di-merge lewat PR #10–#13. Jangan mengganti dengan tag yang tidak di-pin.
@@ -525,7 +526,7 @@ public repository. Do not fork a public repo (forks stay public). Use
 | `actions/upload-artifact` | v7.0.2 | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
 
 Key pieces: `CHROME_REMOTE_DESKTOP_USE_WAYLAND=GNOME`, a headless
-`gnome-shell --virtual-monitor 1920x1080`, the CRD PipeWire instance with a
+`gnome-shell --virtual-monitor 1280x720`, the CRD PipeWire instance with a
 `video.convert` mapping, explicit Ubuntu look via dconf (because CRD forces
 `XDG_CURRENT_DESKTOP=GNOME`), the `force-animations@software-rendering`
 extension, and a crash watchdog for the upstream EI reconnect bug.
