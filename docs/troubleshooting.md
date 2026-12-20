@@ -220,8 +220,8 @@ Sesi Anda mungkin dijalankan sebelum `runner` masuk grup `libvirt`/`kvm`.
 
 **"Cannot access KVM" / VM sangat lambat:**
 
-Runner x86 **`ubuntu-24.04`** (workflow `gnome24.yml` dan `cinnamon.yml`) dan
-**`ubuntu-26.04`** (workflow `gnome26-wayland-beta.yml`) punya `/dev/kvm`. Cek:
+Runner x86 **`ubuntu-24.04`** (workflow `gnome24.yml`) dan **`ubuntu-26.04`**
+(workflow `cinnamon.yml` dan `gnome26-wayland-beta.yml`) punya `/dev/kvm`. Cek:
 
 ```bash
 ls -l /dev/kvm      # harus ada
