@@ -3,7 +3,7 @@ name: Cinnamon 26
 # ============================================================================
 #  RICH LINUX - CINNAMON + Chrome Remote Desktop
 # ============================================================================
-#  Menyediakan desktop Cinnamon lengkap di GitHub-hosted runner (ubuntu-24.04),
+#  Menyediakan desktop Cinnamon lengkap di GitHub-hosted runner (ubuntu-26.04),
 #  dapat diakses dari browser lewat Chrome Remote Desktop.
 #
 #  Kenapa Cinnamon:
@@ -66,7 +66,7 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     timeout-minutes: 360
 
     steps:
@@ -134,9 +134,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/apt-archives
-          key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
+          key: apt-ubuntu-2604-cinnamon-${{ steps.dated.outputs.today }}
           restore-keys: |
-            apt-ubuntu-2404-cinnamon-
+            apt-ubuntu-2604-cinnamon-
 
       # ============================================================
       # PREPARE SYSTEM
@@ -214,7 +214,7 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: /home/runner/apt-archives
-          key: apt-ubuntu-2404-cinnamon-${{ steps.dated.outputs.today }}
+          key: apt-ubuntu-2604-cinnamon-${{ steps.dated.outputs.today }}
 
 
       # ============================================================

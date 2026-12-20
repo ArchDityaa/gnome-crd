@@ -228,7 +228,7 @@ tersimpan sehingga run berikutnya (dan re-run) jauh lebih cepat.
 - **`gnome24.yml` (GNOME 24.04)** — varian utama, runner `ubuntu-24.04`, sesi
   GNOME X11, form otorisasi web setelah desktop siap, device `gnome`, tema
   Catppuccin + wallpaper + shortcut Safe Upgrade di Desktop.
-- **`cinnamon.yml` (Cinnamon 26)** — runner `ubuntu-24.04`, Cinnamon 6.4 X11 +
+- **`cinnamon.yml` (Cinnamon 26)** — runner `ubuntu-26.04`, Cinnamon 6.4 X11 +
   Nemo + Muffin, form otorisasi web yang sama, device `cinnamon`, tema
   Catppuccin + wallpaper + shortcut di Desktop.
 - **`gnome26-wayland-beta.yml` (GNOME 26 + CRD, Wayland BETA)** — eksperimental,

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/ArchDityaa/gnome-crd/actions/workflows/lint.yml"><img src="https://github.com/ArchDityaa/gnome-crd/actions/workflows/lint.yml/badge.svg" alt="Lint"></a>
   <a href="https://github.com/ArchDityaa/gnome-crd/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/runner-ubuntu--24.04%20%7C%20wayland--26.04-E95420.svg" alt="Runner: ubuntu-24.04 (GNOME 26 Wayland, verified)">
+  <img src="https://img.shields.io/badge/runner-ubuntu--24.04%20%7C%2026.04-E95420.svg" alt="Runner: Ubuntu 24.04 and 26.04">
   <img src="https://img.shields.io/badge/session-max%206h-orange.svg" alt="Session: max 6h">
   <img src="https://img.shields.io/badge/desktop-GNOME-4A86CF.svg" alt="Desktop: GNOME">
   <img src="https://img.shields.io/badge/desktop-Cinnamon-7A2ECF.svg" alt="Desktop: Cinnamon">
@@ -119,8 +119,9 @@ risk banner on the form).
 One **Ubuntu** virtual machine (4 vCPU / 16 GB RAM) with a pre-configured
 **GNOME** or **Cinnamon** desktop, alive for up to **6 hours**, then it shuts
 down automatically. Every run is a clean environment — when it ends, it's gone.
-Runner is `ubuntu-24.04` for GNOME 24.04 & Cinnamon 26, and `ubuntu-26.04` for
-GNOME 26 + CRD (Wayland BETA).
+Runner is `ubuntu-24.04` for GNOME 24.04 and `ubuntu-26.04` for Cinnamon 26
+and GNOME 26 + CRD (Wayland BETA). Cinnamon uses 26.04 to provide the current
+Chrome Remote Desktop package dependencies.
 
 | Pre-installed | Notes |
 |---|---|
@@ -177,7 +178,7 @@ blank, wait 1–2 minutes and reconnect — the watchdog restarts the host
 automatically. Full guide, architecture, and troubleshooting:
 **[docs/wayland-crd.md](docs/wayland-crd.md)**.
 
-GNOME 24.04 & Cinnamon 26 run on `ubuntu-24.04`; GNOME 26 Wayland runs on
+GNOME 24.04 runs on `ubuntu-24.04`; Cinnamon 26 and GNOME 26 Wayland run on
 `ubuntu-26.04`. User `runner` and the web authorization flow are the same.
 Pick either workflow when you run Actions.
 

@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://github.com/ArchDityaa/gnome-crd/actions/workflows/lint.yml"><img src="https://github.com/ArchDityaa/gnome-crd/actions/workflows/lint.yml/badge.svg" alt="Lint"></a>
   <a href="https://github.com/ArchDityaa/gnome-crd/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/runner-ubuntu--24.04%20%7C%20wayland--26.04-E95420.svg" alt="Runner: ubuntu-24.04 (GNOME 26 Wayland, terverifikasi)">
+  <img src="https://img.shields.io/badge/runner-ubuntu--24.04%20%7C%2026.04-E95420.svg" alt="Runner: Ubuntu 24.04 and 26.04">
   <img src="https://img.shields.io/badge/session-maks%206%20jam-orange.svg" alt="Session: maks 6 jam">
   <img src="https://img.shields.io/badge/desktop-GNOME-4A86CF.svg" alt="Desktop: GNOME">
   <img src="https://img.shields.io/badge/desktop-Cinnamon-7A2ECF.svg" alt="Desktop: Cinnamon">
@@ -119,8 +119,9 @@ form).
 Satu virtual machine **Ubuntu** (4 vCPU / 16 GB RAM) dengan desktop
 **GNOME** atau **Cinnamon** yang sudah dikonfigurasi, hidup sampai **6 jam**,
 lalu otomatis mati. Setiap run adalah lingkungan bersih — selesai, hilang.
-Runner `ubuntu-24.04` untuk GNOME 24.04 & Cinnamon 26; `ubuntu-26.04` untuk
-GNOME 26 + CRD (Wayland BETA).
+Runner `ubuntu-24.04` untuk GNOME 24.04; `ubuntu-26.04` untuk Cinnamon 26 dan
+GNOME 26 + CRD (Wayland BETA). Cinnamon memakai 26.04 agar dependensi
+Chrome Remote Desktop versi terbaru tersedia.
 
 | Sudah Terpasang | Keterangan |
 |---|---|
@@ -178,7 +179,7 @@ tunggu 1–2 menit lalu reconnect — watchdog me-restart host otomatis. Panduan
 lengkap, arsitektur, dan troubleshooting:
 **[docs/wayland-crd.md](docs/wayland-crd.md)**.
 
-GNOME 24.04 & Cinnamon 26 memakai runner `ubuntu-24.04`; GNOME 26 Wayland
+GNOME 24.04 memakai runner `ubuntu-24.04`; Cinnamon 26 dan GNOME 26 Wayland
 memakai `ubuntu-26.04`. User `runner` dan alur otorisasi web sama. Pilih salah
 satu workflow saat menjalankan Actions.
 

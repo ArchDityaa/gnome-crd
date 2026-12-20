@@ -7,6 +7,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Workflow Cinnamon beralih ke runner `ubuntu-26.04`.** Paket Chrome Remote
+  Desktop terbaru kini mensyaratkan `libxtst6 >= 2:1.2.5`, sedangkan Ubuntu
+  24.04 menyediakan `2:1.2.3`; 26.04 menyediakan dependensi yang diminta.
+  Cache apt Cinnamon juga dipisahkan ke key 26.04 agar paket dari runner lama
+  tidak dipakai ulang.
 - **Resolusi desktop diseragamkan ke `1280x720` (16:9) di semua varian.**
   Varian X11 (GNOME 24.04 & Cinnamon 26) kini mendaftarkan mode `1280x720`
   lewat `xrandr`/RandR lalu menerapkannya (sebelumnya terkunci `1024x768`),
