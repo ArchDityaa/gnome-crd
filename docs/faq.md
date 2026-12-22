@@ -151,7 +151,9 @@ Anda bisa mengirim perintah CRD dari HP/jaringan lain setelah desktop siap.
 
 **Tidak perlu akun Cloudflare.** Quick tunnel membuat URL acak
 `https://....trycloudflare.com` tanpa login. Konsekuensinya tidak ada SLA;
-kadang URL perlu ±15 detik untuk aktif, dan bisa berubah kalau tunnel restart.
+workflow menunggu URL lolos pemeriksaan HTTPS sebelum menampilkannya, tetapi
+resolver DNS di jaringan pengguna mungkin masih perlu 30–60 detik. URL juga
+bisa berubah kalau tunnel restart.
 
 ## Apakah form web aman? Siapa yang bisa submit?
 
