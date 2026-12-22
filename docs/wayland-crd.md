@@ -23,7 +23,7 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 ## 1. PENTING: Visibilitas repo — private disarankan, publik dengan konfirmasi
 
 Workflow ini menampilkan **URL form otorisasi yang berisi token rahasia** di log
-dan Job Summary (via Cloudflare quick tunnel). Di repo publik, siapa pun yang
+dan Job Summary (via tunnel localhost.run, fallback Cloudflare quick tunnel). Di repo publik, siapa pun yang
 milik link repo bisa membaca log tersebut — termasuk token yang memungkinkan
 pengambilalihan sesi CRD. Karena itu:
 

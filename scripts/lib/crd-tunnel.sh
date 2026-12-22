@@ -54,6 +54,47 @@ crd_tunnel_start() {
   return 1
 }
 
+crd_tunnel_start_lhr() {
+  local log_file pid url deadline
+  local start_timeout="${CRD_TUNNEL_LHR_TIMEOUT:-25}"
+
+  if ! command -v ssh >/dev/null 2>&1; then
+    return 1
+  fi
+  CRD_TUNNEL_ATTEMPTS=$((CRD_TUNNEL_ATTEMPTS + 1))
+  log_file="$STATE_DIR/tunnel-lhr-${CRD_TUNNEL_ATTEMPTS}.log"
+  CRD_TUNNEL_LOGS+=("$log_file")
+  : > "$log_file"
+
+  nohup ssh -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+    -o BatchMode=yes -o ConnectTimeout=10 -o ExitOnForwardFailure=yes \
+    -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+    -R "80:localhost:$PORT" nokey@localhost.run >> "$log_file" 2>&1 &
+  pid=$!
+  deadline=$((SECONDS + start_timeout))
+  url=""
+
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    url="$(grep -oE 'https://[a-z0-9.-]+\.lhr\.life' "$log_file" | head -n1 || true)"
+    if [ -n "$url" ]; then
+      break
+    fi
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+
+  if [ -n "$url" ] && kill -0 "$pid" 2>/dev/null; then
+    CRD_TUNNEL_PIDS+=("$pid")
+    CRD_TUNNEL_URLS+=("$url")
+    CRD_TUNNEL_HEALTHY+=(false)
+    return 0
+  fi
+
+  crd_tunnel_stop_process "$pid"
+  echo "::warning::Tunnel localhost.run gagal dibuat; beralih ke Cloudflare quick tunnel."
+  return 1
+}
+
 crd_tunnel_stop_process() {
   local pid="$1"
   local i
@@ -102,8 +143,19 @@ crd_tunnel_any_alive() {
 crd_tunnel_probe() {
   local url="$1"
   local host ip code
-  host="${url#https://}"
   local probe_script="${CRD_TUNNEL_PROBE_SCRIPT:-$CRD_TUNNEL_LIB_DIR/dns-probe.py}"
+  host="${url#https://}"
+
+  if [ "${host%.lhr.life}" != "$host" ]; then
+    code="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+      --connect-timeout 5 --max-time 15 "${url}/${TOKEN}/health" 2>/dev/null || true)"
+    if [ "$code" != "200" ]; then
+      return 1
+    fi
+    printf '%s' "localhost.run"
+    return 0
+  fi
+
   ip="$(python3 "$probe_script" "$host" 2>/dev/null || true)"
   if [ -z "$ip" ]; then
     return 1
@@ -145,7 +197,7 @@ crd_tunnel_wait_ready() {
       fi
       if ip="$(crd_tunnel_probe "${CRD_TUNNEL_URLS[$index]}")"; then
         CRD_TUNNEL_HEALTHY[index]=true
-        echo "  [INFO] Tunnel siap diakses publik: ${CRD_TUNNEL_URLS[$index]} (IP $ip, $(( $(date +%s) - start ))s)"
+        echo "  [INFO] Tunnel siap diakses publik: ${CRD_TUNNEL_URLS[$index]} ($ip, $(( $(date +%s) - start ))s)"
         ready=true
         break
       fi
@@ -167,11 +219,24 @@ crd_tunnel_wait_ready() {
 
 # Pastikan ada minimal satu tunnel hidup dan sudah bisa diakses publik.
 crd_tunnel_ensure_public() {
-  local deadline="${1:-}"
-  local attempt rc=0
+  local hard_deadline="${1:-}"
+  local attempt rc now lhr_timeout
 
+  lhr_timeout="${CRD_TUNNEL_LHR_READY_TIMEOUT:-45}"
   for attempt in 1 2; do
     if ! crd_tunnel_any_alive; then
+      if crd_tunnel_start_lhr; then
+        echo "  [INFO] Menunggu tunnel bisa diakses publik (localhost.run)..."
+        now="$(date +%s)"
+        rc=0
+        crd_tunnel_wait_ready "$((now + lhr_timeout))" || rc=$?
+        if [ "$rc" -eq 0 ]; then
+          return 0
+        fi
+        echo "::warning::Tunnel localhost.run belum menjawab; beralih ke Cloudflare quick tunnel."
+        crd_tunnel_cleanup
+        crd_tunnel_prune_dead
+      fi
       if ! crd_tunnel_start; then
         echo "::warning::Tunnel QUIC gagal, mencoba protocol http2..."
         if ! crd_tunnel_start http2; then
@@ -182,7 +247,7 @@ crd_tunnel_ensure_public() {
       echo "  [INFO] Menunggu tunnel bisa diakses publik (DNS Cloudflare)..."
     fi
     rc=0
-    crd_tunnel_wait_ready "$deadline" || rc=$?
+    crd_tunnel_wait_ready "$hard_deadline" || rc=$?
     if [ "$rc" -eq 0 ]; then
       return 0
     fi

@@ -64,13 +64,14 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 ## Visibilitas repo: private disarankan, publik dengan risiko
 
 Saat desktop siap, workflow membuka form otorisasi Chrome Remote Desktop lewat
-Cloudflare quick tunnel. Workflow menunggu hostname tunnel benar-benar terbit di DNS
-otoritatif Cloudflare (lalu memeriksa HTTPS-nya) sebelum menampilkan URL, karena
-quick tunnel bisa butuh beberapa menit sebelum URL-nya bisa dibuka. Jika QUIC
-gagal, workflow mencoba HTTP/2 sebagai cadangan; keduanya tetap memakai layanan
-Cloudflare dan bukan penyedia tunnel independen. URL form mengandung **token
-acak 128-bit** yang berlaku sebagai kredensial sementara. Siapa pun yang
-membuka URL itu bisa mengirim perintah registrasi ke desktop Anda.
+tunnel SSH **localhost.run** (`https://<acak>.app.lhr.life`) yang URL-nya
+langsung aktif dalam hitungan detik. Bila localhost.run gagal dari runner,
+workflow beralih ke **Cloudflare quick tunnel** dan menunggu hostname-nya terbit
+di DNS otoritatif Cloudflare (sejak Desember 2026 bisa telat beberapa menit)
+serta lolos pemeriksaan HTTPS sebelum menampilkan URL. Keduanya penyedia tunnel
+pihak ketiga. URL form mengandung **token acak 128-bit** yang berlaku sebagai
+kredensial sementara. Siapa pun yang membuka URL itu bisa mengirim perintah
+registrasi ke desktop Anda.
 
 URL tersebut sengaja ditampilkan di **log Actions** dan **Job Summary** agar Anda
 bisa membukanya. Di repo publik, keduanya bisa dibaca siapa saja — termasuk URL
@@ -375,11 +376,12 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   perintah selama ±30 menit (repo private) atau ±15 menit (repo publik). Kalau
   habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
   lebih cepat).
-- **Cloudflare quick tunnel tidak punya SLA.** URL-nya acak dan DNS publiknya
-  bisa telat terbit beberapa menit. Workflow menunggu DNS otoritatif Cloudflare
-  menjawab dan HTTPS siap sebelum URL ditampilkan (maks ±15 menit; setelah itu
-  URL tetap ditampilkan dengan peringatan). Jika tunnel mati, workflow mencoba
-  restart hingga 3 kali dan menampilkan URL baru yang sudah siap.
+- **Tunnel publik memakai layanan pihak ketiga (localhost.run / Cloudflare).**
+  Tunnel utama localhost.run memberi URL acak `*.app.lhr.life` yang langsung
+  aktif; bila gagal, fallback Cloudflare quick tunnel menunggu DNS otoritatif
+  dan HTTPS siap sebelum URL diumumkan (maks ±15 menit; setelah itu URL tetap
+  ditampilkan dengan peringatan). Tidak ada SLA. Jika tunnel mati, workflow
+  mencoba restart hingga 3 kali dan menampilkan URL baru yang sudah siap.
 - **Gunakan sesuai ToS GitHub Actions.** GitHub mengizinkan Actions untuk
   *production, testing, deployment, atau publication* software. Repo ini
   ditujukan untuk **eksperimen dan pengujian tools**; jangan dipakai sebagai

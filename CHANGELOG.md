@@ -7,20 +7,23 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Fixed
 
-- **Quick tunnel Cloudflare tidak lagi dianggap gagal saat DNS publik belum
-  terbit.** Sejak pertengahan Desember 2026 Cloudflare menunda penerbitan
-  record DNS quick tunnel (bisa 5–10 menit), sehingga pengecekan HTTPS 45 detik
-  di runner selalu gagal dan workflow memulai tunnel baru (nama baru, hitungan
-  mundur ulang). Sebaliknya, URL yang diumumkan terlalu dini membuat browser
-  pengguna menerima `NXDOMAIN` yang ter-cache lama. Sekarang:
-  - runner memeriksa record A langsung ke nameserver otoritatif Cloudflare
-    (`kevin`/`marjory.ns.cloudflare.com`) lewat `scripts/lib/dns-probe.py`,
-    tanpa bertanya ke resolver sistem (mencegah negative caching);
-  - setelah DNS menjawab, HTTPS dicek dengan `curl --resolve` ke IP tersebut
-    sampai endpoint `/health` membalas 200;
+- **Tunnel form otorisasi kini memakai localhost.run lebih dulu, dengan
+  fallback Cloudflare quick tunnel yang menunggu DNS.** Sejak pertengahan
+  Desember 2026 Cloudflare menunda penerbitan record DNS quick tunnel (bisa
+  8–12+ menit), sehingga pengecekan HTTPS 45 detik di runner selalu gagal dan
+  workflow memulai tunnel baru (nama baru, hitungan mundur ulang); URL yang
+  diumumkan terlalu dini juga membuat browser pengguna menerima `NXDOMAIN` yang
+  ter-cache lama. Sekarang:
+  - tunnel SSH **localhost.run** (`https://<acak>.app.lhr.life`) dipakai lebih
+    dulu karena URL-nya langsung resolve dan terverifikasi `/health` dalam
+    hitungan detik; bila gagal, baru fallback Cloudflare QUIC/HTTP2;
+  - untuk fallback Cloudflare, runner memeriksa record A langsung ke nameserver
+    otoritatif (`kevin`/`marjory.ns.cloudflare.com`) lewat
+    `scripts/lib/dns-probe.py`, tanpa bertanya ke resolver sistem (mencegah
+    negative caching), lalu mengecek HTTPS dengan `curl --resolve` sampai
+    endpoint `/health` membalas 200;
   - tunnel QUIC yang sudah terdaftar dipertahankan dan ditunggu (maks ±15
-    menit) alih-alih dibunuh lalu diganti HTTP/2; HTTP/2 hanya cadangan saat
-    QUIC gagal terdaftar;
+    menit) alih-alih dibunuh lalu diganti HTTP/2;
   - URL baru diumumkan setelah siap, dan window otorisasi baru dimulai saat URL
     siap (repo publik 10 → 15 menit) sehingga waktu tunggu DNS tidak memakan
     jatah submit;
