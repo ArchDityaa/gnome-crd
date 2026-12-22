@@ -49,15 +49,22 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 
 - Instalasi sudah lama, tetapi log belum menampilkan `[OK] FORM OTORISASI SIAP`.
 - URL form sudah muncul, tetapi halaman menampilkan **Cloudflare 1033/502**.
+- Browser menampilkan **ERR_NAME_NOT_RESOLVED** untuk `trycloudflare.com`.
 
 **Penyebab & solusi:**
 
 1. **Instalasi belum selesai.** Form baru dibuat setelah desktop siap
    (±20–40 menit). Tunggu step **Authorize & Register Chrome Remote Desktop
    (Web UI)** mulai berjalan.
-2. **Tunnel sedang warm-up.** Cloudflare quick tunnel kadang butuh ±15 detik
-   sebelum URL bisa dibuka. Tunggu lalu refresh.
-3. **Cloudflare gagal dibuat.** Cari log:
+2. **DNS quick tunnel belum tersebar.** Workflow kini menunggu URL tunnel
+   dapat diakses melalui HTTPS sebelum menampilkannya. Resolver DNS di jaringan
+   Anda tetap bisa terlambat: untuk `ERR_NAME_NOT_RESOLVED`, tunggu 30–60 detik
+   lalu refresh. Jika masih gagal, coba jaringan lain atau nonaktifkan VPN /
+   DNS filtering; bila tetap gagal, jalankan ulang workflow untuk mendapat URL
+   tunnel baru. Quick tunnel tidak memiliki SLA.
+3. **Tunnel sedang warm-up.** Untuk error Cloudflare **1033/502**, tunggu
+   sekitar 15 detik lalu refresh.
+4. **Cloudflare gagal dibuat.** Cari log:
 
    ```
    [FAIL] Tunnel tidak bisa dibuat.
@@ -65,10 +72,10 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 
    Workflow akan mencoba QUIC lalu HTTP/2. Kalau keduanya gagal, jalankan ulang
    workflow (cache `.deb` dipakai lagi).
-4. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
+5. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
    URL publik akan **berubah**; URL baru dicetak di log dan Job Summary. Token
    tetap sama, tetapi URL lama tidak bisa dipakai lagi.
-5. **Window otorisasi habis.** Workflow berhenti dan meninggalkan status
+6. **Window otorisasi habis.** Workflow berhenti dan meninggalkan status
    `timeout`. Jalankan ulang workflow; cache membuat re-run lebih cepat.
 
 > URL form hanya berlaku selama window otorisasi (±30 menit repo private,
