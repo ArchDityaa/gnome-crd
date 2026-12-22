@@ -4,6 +4,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
+source "$REPO_ROOT/scripts/lib/crd-tunnel.sh"
 
 C_CYAN='\033[1;36m'; C_GREEN='\033[1;32m'; C_YELLOW='\033[1;33m'; C_RED='\033[1;31m'; C_NC='\033[0m'
 
@@ -84,42 +85,11 @@ if [ ! -x "$CLOUDFLARED" ]; then
   chmod +x "$CLOUDFLARED"
 fi
 
-TUNNEL_LOG="$STATE_DIR/tunnel.log"
-TUNNEL_PID=""
-PUBLIC_URL=""
 TUNNEL_RESTARTS=0
+crd_tunnel_init
 
 start_tunnel() {
-  local proto="${1:-}"
-  local _deadline=$((SECONDS + 45))
-  local _url_seen=false
-  : > "$TUNNEL_LOG"
-  if [ -n "$proto" ]; then
-    nohup "$CLOUDFLARED" tunnel --no-autoupdate --protocol "$proto" \
-      --url "http://127.0.0.1:$PORT" >> "$TUNNEL_LOG" 2>&1 &
-  else
-    nohup "$CLOUDFLARED" tunnel --no-autoupdate \
-      --url "http://127.0.0.1:$PORT" >> "$TUNNEL_LOG" 2>&1 &
-  fi
-  TUNNEL_PID=$!
-  PUBLIC_URL=""
-  while [ "$SECONDS" -lt "$_deadline" ]; do
-    PUBLIC_URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n1 || true)"
-    if [ -n "$PUBLIC_URL" ]; then
-      _url_seen=true
-      if curl --silent --fail --output /dev/null \
-        --connect-timeout 2 --max-time 3 "${PUBLIC_URL}/${TOKEN}/health"; then
-        return 0
-      fi
-    fi
-    kill -0 "$TUNNEL_PID" 2>/dev/null || return 1
-    sleep 1
-  done
-  if [ "$_url_seen" = true ]; then
-    echo "::warning::Cloudflare memberi URL tunnel, tetapi DNS/HTTPS belum siap setelah 45 detik."
-  fi
-  PUBLIC_URL=""
-  return 1
+  crd_tunnel_start "${1:-}"
 }
 
 stop_process() {
@@ -135,7 +105,7 @@ stop_process() {
 }
 
 cleanup_tunnel() {
-  stop_process "$TUNNEL_PID"
+  crd_tunnel_cleanup
 }
 
 cleanup() {
@@ -145,7 +115,8 @@ cleanup() {
 trap cleanup EXIT
 
 announce_url() {
-  local url="$1"
+  local index
+  crd_tunnel_prune_dead
   echo ""
   echo "=============================================================="
   echo -e "${C_GREEN}      [OK] FORM OTORISASI SIAP${C_NC}"
@@ -154,7 +125,12 @@ announce_url() {
     echo -e "${C_RED}      [WARN] MODE PUBLIK: URL ini terbaca siapa pun di log/Summary.${C_NC}"
     echo -e "${C_RED}      [WARN] Siapa pun bisa membajak sesi Anda. Jangan bagikan URL.${C_NC}"
   fi
-  echo -e "      [INFO] URL   : ${url}/${TOKEN}/"
+  for index in "${!CRD_TUNNEL_URLS[@]}"; do
+    echo -e "      [INFO] URL tunnel $((index + 1)) : ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
+    if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
+      echo -e "      [WARN] Pemeriksaan HTTPS belum berhasil; coba URL ini jika URL lain gagal."
+    fi
+  done
   echo -e "      [INFO] Batas : ${TIMEOUT_MINUTES} menit"
   echo ""
   echo "      Langkah:"
@@ -166,7 +142,9 @@ announce_url() {
   echo "      3. Copy SELURUH perintah Debian Linux, paste ke form, submit."
   echo "=============================================================="
   echo ""
-  echo "::notice title=CRD Authorization::Buka ${url}/${TOKEN}/ lalu paste perintah Chrome Remote Desktop."
+  for index in "${!CRD_TUNNEL_URLS[@]}"; do
+    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/ lalu paste perintah Chrome Remote Desktop."
+  done
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ "$REPO_PUBLIC" = "true" ]; then
       {
@@ -183,9 +161,12 @@ announce_url() {
       echo "Desktop sudah siap. Buka URL berikut lalu paste perintah dari"
       echo "<https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
       echo ""
-      echo "**<${url}/${TOKEN}/>**"
+      for index in "${!CRD_TUNNEL_URLS[@]}"; do
+        echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
+      done
       echo ""
-      echo "_Jika muncul ERR_NAME_NOT_RESOLVED, tunggu 30–60 detik lalu refresh atau coba jaringan/DNS lain. Jika muncul 1033/502, tunggu sekitar 15 detik lalu refresh._"
+      echo ""
+      echo "_Jika muncul ERR_NAME_NOT_RESOLVED, tunggu 30–60 detik lalu refresh atau coba URL tunnel lain/jaringan DNS lain. Jika muncul 1033/502, tunggu sekitar 15 detik lalu refresh._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -231,13 +212,14 @@ RESULT=""
 
 if ! start_tunnel; then
   echo -e "${C_YELLOW}[WARN] Tunnel QUIC gagal, mencoba protocol http2...${C_NC}"
-  cleanup_tunnel
-  start_tunnel http2 || true
+fi
+if ! start_tunnel http2; then
+  echo -e "${C_YELLOW}[WARN] Tunnel http2 alternatif gagal dibuat.${C_NC}"
 fi
 
-if [ -z "$PUBLIC_URL" ]; then
+if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
   echo -e "${C_RED}[FAIL] Cloudflare quick tunnel tidak bisa dibuat.${C_NC}"
-  tail -n 40 "$TUNNEL_LOG" || true
+  crd_tunnel_print_logs
 
   python3 "$SERVER" set-status failed \
     "Tunnel gagal dibuat. Jalankan ulang workflow." \
@@ -245,7 +227,7 @@ if [ -z "$PUBLIC_URL" ]; then
   echo -e "${C_RED}[FAIL] Tunnel tidak bisa dibuat.${C_NC}"
   exit 1
 else
-  announce_url "$PUBLIC_URL"
+  announce_url
 
   echo -e "${C_YELLOW}[INFO] Menunggu perintah dari form web (maks ${TIMEOUT_MINUTES} menit)...${C_NC}"
 
@@ -274,7 +256,7 @@ else
     fi
 
     # Restart tunnel kalau cloudflared mati (URL publik akan berubah).
-    if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       echo -e "${C_YELLOW}[WARN] Tunnel berhenti. Restart ${TUNNEL_RESTARTS}/3...${C_NC}"
       if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! start_tunnel; then
@@ -284,7 +266,7 @@ else
         echo -e "${C_RED}[FAIL] Tunnel tidak bisa dipertahankan.${C_NC}"
         exit 1
       fi
-      announce_url "$PUBLIC_URL"
+      announce_url
     fi
 
     sleep 2

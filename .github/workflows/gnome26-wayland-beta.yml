@@ -29,8 +29,8 @@ name: GNOME 26 + CRD (Wayland BETA)
 #       Di repo PUBLIK: CRD_PIN non-default WAJIB.
 #    3. Actions -> "GNOME 26 + CRD (Wayland BETA)" -> Run workflow (±20-40
 #       menit). Repo publik: centang input "confirm_public" terlebih dahulu.
-#    4. Setelah desktop siap, buka URL form otorisasi yang tampil di log
-#       (Cloudflare quick tunnel).
+#    4. Setelah desktop siap, coba URL form otorisasi di log (Cloudflare
+#       quick tunnel QUIC/HTTP2; tersedia dua URL jika keduanya tersambung).
 #    5. Buka https://remotedesktop.google.com/headless -> Authorize -> salin
 #       perintah "Debian Linux" -> tempel ke form -> submit.
 #    6. Connect lewat https://remotedesktop.google.com/access (device "gnome").
@@ -254,7 +254,8 @@ jobs:
       # Kode OAuth `--code=...` bersifat sekali pakai dan cepat kedaluwarsa,
       # sedangkan instalasi desktop memakan 20-40 menit. Karena itu setelah
       # desktop siap, step ini membuka form web lokal lewat Cloudflare quick
-      # tunnel (tanpa akun); kode baru dibuat SETELAH URL muncul. Bila
+      # tunnel (tanpa akun) dan mencoba QUIC serta HTTP/2. Kode baru dibuat
+      # SETELAH URL muncul. Bila
       # registrasi gagal, kode baru dapat dikirim tanpa re-run.
       #
       # Keamanan: URL memakai token acak 128-bit, form hanya menerima perintah

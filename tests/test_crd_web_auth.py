@@ -6,7 +6,10 @@ Jalankan: python3 -m unittest discover -s tests -v
 from __future__ import annotations
 
 import importlib.util
+import os
 import pathlib
+import subprocess
+import tempfile
 import unittest
 
 SERVER = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "crd-web-auth.py"
@@ -180,6 +183,107 @@ class PublicModePageTest(unittest.TestCase):
         self.assertIn('"public.desc":', page)
         # ID + EN -> kunci public.* masing-masing 2x di kamus I18N.
         self.assertEqual(page.count('"public.desc":'), 2)
+
+
+class CrdTunnelHelperTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.temp_dir.name)
+        self.bin_dir = self.root / "bin"
+        self.bin_dir.mkdir()
+        self.helper = SERVER.parent / "lib" / "crd-tunnel.sh"
+        self.cloudflared = self.bin_dir / "cloudflared"
+        self.cloudflared.write_text(
+            """#!/usr/bin/env bash
+if [ "${CLOUDFLARED_MODE:-ok}" = "fail" ]; then
+  exit 1
+fi
+if [[ " $* " == *" --protocol http2 "* ]]; then
+  echo "https://http2.trycloudflare.com"
+else
+  echo "https://quic.trycloudflare.com"
+fi
+echo "Registered tunnel connection"
+exec sleep 30
+"""
+        )
+        self.cloudflared.chmod(0o755)
+        curl = self.bin_dir / "curl"
+        curl.write_text(
+            """#!/usr/bin/env bash
+[ "${MOCK_HEALTH:-fail}" = "success" ]
+"""
+        )
+        curl.chmod(0o755)
+
+    def tearDown(self) -> None:
+        self.temp_dir.cleanup()
+
+    def run_helper(self, body: str, **extra_env: str) -> subprocess.CompletedProcess[str]:
+        env = os.environ.copy()
+        env.update(
+            {
+                "PATH": f"{self.bin_dir}:{env['PATH']}",
+                "HELPER": str(self.helper),
+                "STATE_DIR": str(self.root),
+                "CLOUDFLARED": str(self.cloudflared),
+                "PORT": "8787",
+                "TOKEN": "test-token",
+                "CRD_TUNNEL_START_TIMEOUT": "3",
+                "CRD_TUNNEL_HEALTH_GRACE": "1",
+            }
+        )
+        env.update(extra_env)
+        return subprocess.run(
+            ["bash", "-c", 'source "$HELPER"; crd_tunnel_init; trap crd_tunnel_cleanup EXIT; ' + body],
+            capture_output=True,
+            text=True,
+            env=env,
+            check=False,
+        )
+
+    def test_registered_tunnel_is_accepted_when_public_health_probe_fails(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_start; printf "url=%s healthy=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("url=https://quic.trycloudflare.com healthy=false", result.stdout)
+        self.assertIn("belum berhasil", result.stdout)
+
+    def test_http2_tunnel_provides_a_second_url(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_start && crd_tunnel_start http2 && '
+            'printf "urls=%s\\n" "${CRD_TUNNEL_URLS[*]}"'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(
+            "urls=https://quic.trycloudflare.com https://http2.trycloudflare.com",
+            result.stdout,
+        )
+
+    def test_public_health_success_is_recorded(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_start; printf "healthy=%s\\n" "${CRD_TUNNEL_HEALTHY[0]}"',
+            MOCK_HEALTH="success",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("healthy=true", result.stdout)
+
+    def test_fails_when_no_tunnel_connection_is_registered(self) -> None:
+        result = self.run_helper("crd_tunnel_start", CLOUDFLARED_MODE="fail")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("tidak mengonfirmasi koneksi tunnel", result.stdout)
+
+    def test_cleanup_stops_and_reaps_tunnel_processes(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_start; pid="${CRD_TUNNEL_PIDS[0]}"; crd_tunnel_cleanup; '
+            'if kill -0 "$pid" 2>/dev/null; then echo "still-alive"; exit 1; fi; '
+            'echo "cleaned"'
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("cleaned", result.stdout)
+        self.assertNotIn("still-alive", result.stdout)
 
 
 if __name__ == "__main__":

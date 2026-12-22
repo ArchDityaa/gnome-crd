@@ -64,9 +64,11 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 ## Visibilitas repo: private disarankan, publik dengan risiko
 
 Saat desktop siap, workflow membuka form otorisasi Chrome Remote Desktop lewat
-Cloudflare quick tunnel. URL form mengandung **token acak 128-bit** yang berlaku
-sebagai kredensial sementara. Siapa pun yang membuka URL itu bisa mengirim
-perintah registrasi ke desktop Anda.
+Cloudflare quick tunnel. Jika berhasil, workflow menampilkan hingga dua URL
+(QUIC dan HTTP/2) yang menuju form yang sama; keduanya tetap memakai layanan
+Cloudflare dan bukan penyedia tunnel independen. URL form mengandung **token
+acak 128-bit** yang berlaku sebagai kredensial sementara. Siapa pun yang
+membuka URL itu bisa mengirim perintah registrasi ke desktop Anda.
 
 URL tersebut sengaja ditampilkan di **log Actions** dan **Job Summary** agar Anda
 bisa membukanya. Di repo publik, keduanya bisa dibaca siapa saja — termasuk URL
@@ -256,9 +258,11 @@ Setelah instalasi selesai (**±20–40 menit**), log akan menampilkan:
 [OK] FORM OTORISASI SIAP
 ```
 
-URL form juga muncul di **Job Summary** run tersebut. Buka URL itu (bisa dari HP
-atau jaringan lain). Kalau muncul error Cloudflare **1033/502**, tunggu ±15 detik
-lalu refresh — tunnel sedang warm-up.
+URL form juga muncul di **Job Summary** run tersebut. Coba URL tunnel pertama;
+jika tidak dapat dibuka, coba URL lainnya (bisa dari HP atau jaringan lain).
+Koneksi tunnel yang sudah terdaftar tetap ditampilkan meskipun pemeriksaan
+HTTPS awal belum berhasil. Kalau muncul error Cloudflare **1033/502**, tunggu
+±15 detik lalu refresh — tunnel mungkin masih warm-up.
 
 Lalu:
 
@@ -370,8 +374,11 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
   lebih cepat).
 - **Cloudflare quick tunnel tidak punya SLA.** URL-nya acak dan bisa perlu
-  di-refresh saat pertama dibuka. Kalau tunnel mati, workflow mencoba restart
-  hingga 3 kali dan menampilkan URL baru.
+  di-refresh saat pertama dibuka. Workflow mencoba membuat endpoint QUIC dan
+  HTTP/2 terpisah agar Anda punya URL lain untuk dicoba; keduanya tetap
+  bergantung pada Cloudflare. Koneksi yang terdaftar tetap ditampilkan meski
+  pemeriksaan HTTPS awal gagal; jika semua tunnel mati, workflow mencoba restart
+  hingga 3 kali dan menampilkan URL yang aktif.
 - **Gunakan sesuai ToS GitHub Actions.** GitHub mengizinkan Actions untuk
   *production, testing, deployment, atau publication* software. Repo ini
   ditujukan untuk **eksperimen dan pengujian tools**; jangan dipakai sebagai
@@ -402,7 +409,7 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 | Workflow tidak muncul di tab Actions | Actions belum di-*enable* → **Settings → Actions → General → Allow all actions**. |
 | Workflow berhenti dengan "Konfirmasi diperlukan" | Repo publik tanpa konfirmasi risiko. Centang **`confirm_public`** di form *Run workflow* (risiko ditanggung sendiri), atau pakai private copy (**Use this template → Private**). |
 | URL form tidak muncul | Cek log step **Authorize & Register Chrome Remote Desktop (Web UI)**. Kalau ada `[FAIL] Tunnel tidak bisa dibuat`, jalankan ulang workflow (cache `.deb` terpakai). |
-| Halaman form menampilkan error Cloudflare 1033/502 | Tunnel sedang warm-up. Tunggu ±15 detik lalu refresh. Kalau tetap gagal, tunggu URL baru dari log (workflow restart tunnel otomatis). |
+| Halaman form menampilkan error Cloudflare 1033/502 atau gagal dimuat | Tunnel sedang warm-up. Tunggu ±15 detik lalu refresh, kemudian coba URL tunnel lain di log/Job Summary. Jika semua tunnel mati, workflow mencoba restart dan menampilkan URL aktif yang baru. |
 | Registrasi via form gagal | Kode OAuth sudah kedaluwarsa/terpakai. Ambil perintah **baru** di <https://remotedesktop.google.com/headless>, lalu submit lagi ke form yang sama. Tidak perlu re-run selama window otorisasi. |
 | Submit ditolak "Terlalu banyak percobaan"/"Batas percobaan" | Anda di repo publik: submit di-rate-limit (10/menit) dan dibatasi 3x per run. Tunggu ±1 menit, atau re-run workflow. |
 | Workflow berhenti "Mode publik menuntut CRD_PIN non-default" | Repo publik menolak PIN `123456`. Buat secret **`CRD_PIN`** (min. 6 digit, bukan 123456) di **Settings → Secrets and variables → Actions**, lalu re-run. |
