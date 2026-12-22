@@ -273,7 +273,7 @@ jobs:
       # INSTALL CATPPUCCIN THEME (MACCHIATO + MAUVE)
       #
       # Tema desktop lengkap untuk sesi CRD:
-      #   1) Ikon Papirus + folder warna Catppuccin
+      #   1) Ikon Zafiro Nord Dark Black (mirip lingkungan pengguna)
       #   2) Tema GTK2/3/4 (berisi juga cinnamon.css + css libadwaita)
       #   3) Override libadwaita di ~/.config/gtk-4.0 (Files, Settings, dll)
       #   4) Kursor Catppuccin

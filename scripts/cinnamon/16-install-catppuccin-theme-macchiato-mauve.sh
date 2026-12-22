@@ -17,26 +17,22 @@ echo "------------------------------------------------------------"
 FLAVOR="macchiato"
 ACCENT="mauve"
 GTK_THEME="catppuccin-${FLAVOR}-${ACCENT}-standard+default"
+ICON_THEME="Zafiro-Nord-Dark-Black"
 CURSOR_THEME="catppuccin-${FLAVOR}-${ACCENT}-cursors"
 RUSER="runner"
 RHOME="/home/${RUSER}"
 
-# ---- 1. Ikon Papirus + folder warna Catppuccin ----
-echo -e "${C_YELLOW}[INFO] Installing Papirus icon theme + Catppuccin folders...${C_NC}"
-sudo NEEDRESTART_MODE=l apt-get install -y \
-  -o Dpkg::Options::="--force-confdef" \
-  -o Dpkg::Options::="--force-confold" \
-  -o Dpkg::Use-Pty=0 \
-  papirus-icon-theme
-
-rm -rf /tmp/papirus-folders
-git clone --depth 1 https://github.com/catppuccin/papirus-folders.git /tmp/papirus-folders
-wget -qO /tmp/papirus-folders-bin \
-  https://raw.githubusercontent.com/PapirusDevelopmentTeam/papirus-folders/master/papirus-folders
-sudo install -m 0755 /tmp/papirus-folders-bin /usr/local/bin/papirus-folders
-sudo cp -r /tmp/papirus-folders/src/. /usr/share/icons/Papirus/
-sudo papirus-folders -C "cat-${FLAVOR}-${ACCENT}" --theme Papirus || true
-sudo papirus-folders -C "cat-${FLAVOR}-${ACCENT}" --theme Papirus-Dark || true
+# ---- 1. Ikon Zafiro Nord Dark Black (mirip dengan lingkungan pengguna) ----
+echo -e "${C_YELLOW}[INFO] Installing Zafiro Nord Dark Black icon theme...${C_NC}"
+rm -rf /tmp/zafiro-icons
+git clone --depth 1 https://github.com/zayronxio/Zafiro-Nord-Dark.git /tmp/zafiro-icons
+sudo -u "$RUSER" mkdir -p "$RHOME/.icons/$ICON_THEME"
+sudo -u "$RUSER" cp -a /tmp/zafiro-icons/. "$RHOME/.icons/$ICON_THEME/"
+sudo -u "$RUSER" rm -rf "$RHOME/.icons/$ICON_THEME/.git"
+# Upstream index.theme memakai Name=Zafiro-Nord-Black; samakan agar
+# gsettings icon-theme Zafiro-Nord-Dark-Black resolve ke folder ini.
+sudo -u "$RUSER" sed -i 's/^Name=.*/Name=Zafiro-Nord-Dark-Black/' \
+  "$RHOME/.icons/$ICON_THEME/index.theme"
 
 # ---- 2. Tema GTK (GTK2/3/4 + cinnamon + css libadwaita) ----
 # Nama aset mengandung '+', jadi di URL di-encode ke %2B.
@@ -69,14 +65,14 @@ sudo -u "$RUSER" fc-cache -f "$RHOME/.local/share/fonts" >/dev/null 2>&1 || true
 echo -e "${C_YELLOW}[INFO] Applying theme via gsettings (user: $RUSER)...${C_NC}"
 set_gs() { sudo -u "$RUSER" dbus-run-session -- gsettings set "$@" || true; }
 set_gs org.cinnamon.desktop.interface gtk-theme    "$GTK_THEME"
-set_gs org.cinnamon.desktop.interface icon-theme   "Papirus-Dark"
+set_gs org.cinnamon.desktop.interface icon-theme   "$ICON_THEME"
 set_gs org.cinnamon.desktop.interface cursor-theme "$CURSOR_THEME"
 set_gs org.cinnamon.desktop.interface font-name    "JetBrainsMono Nerd Font 11"
 
 # Schema GNOME tetap dipakai aplikasi GTK4/libadwaita, dan Cinnamon
 # memakai schema GNOME untuk document-font-name/monospace-font-name.
 set_gs org.gnome.desktop.interface gtk-theme           "$GTK_THEME"
-set_gs org.gnome.desktop.interface icon-theme          "Papirus-Dark"
+set_gs org.gnome.desktop.interface icon-theme          "$ICON_THEME"
 set_gs org.gnome.desktop.interface cursor-theme        "$CURSOR_THEME"
 set_gs org.gnome.desktop.interface color-scheme        "prefer-dark"
 set_gs org.gnome.desktop.interface font-name           "JetBrainsMono Nerd Font 11"
@@ -106,11 +102,13 @@ sudo chown -R "$RUSER:$RUSER" \
   "$RHOME/.themes" "$RHOME/.icons" "$RHOME/.config" "$RHOME/.local" 2>/dev/null || true
 
 # ---- 8. Bersihkan unduhan sementara ----
-rm -f /tmp/cat-gtk.zip /tmp/cat-cursors.zip /tmp/cat-font.zip /tmp/papirus-folders-bin
+rm -f /tmp/cat-gtk.zip /tmp/cat-cursors.zip /tmp/cat-font.zip
+rm -rf /tmp/zafiro-icons
 
 echo "------------------------------------------------------------"
 echo "--- themes (runner) ---"; ls "$RHOME/.themes" || true
 echo "--- cursors (runner) ---"; ls "$RHOME/.icons" || true
+echo "--- icons (runner) ---"; ls "$RHOME/.icons" || true
 echo "--- gsettings (runner) ---"
 sudo -u "$RUSER" dbus-run-session -- gsettings get org.cinnamon.desktop.interface gtk-theme || true
 sudo -u "$RUSER" dbus-run-session -- gsettings get org.cinnamon.desktop.interface icon-theme || true

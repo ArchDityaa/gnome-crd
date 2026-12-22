@@ -167,7 +167,7 @@ Chrome Remote Desktop package dependencies.
 | **VS Code** | `code` |
 | **Chrome Remote Desktop** | The main access path |
 | **virt-manager + libvirt/QEMU** | For running VMs inside (nested). GNOME also includes GNOME Boxes |
-| **Catppuccin Macchiato + Mauve** | GTK/Cinnamon Shell theme, Papirus icons, cursors, JetBrainsMono Nerd Font (Cinnamon 26 & GNOME 24.04 workflows — the Wayland BETA workflow uses the default GNOME/Ubuntu theme with **automatic dark mode**) |
+| **Catppuccin Macchiato + Mauve** | GTK/Cinnamon Shell theme, Zafiro Nord Dark Black icons (Cinnamon 26) & Papirus icons (GNOME 24.04), cursors, JetBrainsMono Nerd Font — the Wayland BETA workflow uses the default GNOME/Ubuntu theme with **automatic dark mode** |
 | **safe-upgrade** | A drop-in replacement for `apt upgrade` that won't kill your session |
 
 Plus: timezone **Asia/Jakarta (WIB)**, screensaver & lock disabled. The
@@ -546,7 +546,8 @@ actionlint -ignore SC2016 -ignore SC2034 -ignore SC2012 \
 ## Credits
 
 - [Catppuccin](https://github.com/catppuccin) — GTK theme, cursors, terminal, wallpaper
-- [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) — icon theme
+- [Zafiro Nord Dark](https://github.com/zayronxio/Zafiro-Nord-Dark) — Cinnamon 26 icon theme
+- [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) — GNOME 24.04 icon theme
 - [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) — JetBrainsMono
 - Google Chrome Remote Desktop
 - [Simple Icons](https://simpleicons.org/) — social icons (CC0)

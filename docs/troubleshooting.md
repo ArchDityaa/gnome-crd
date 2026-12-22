@@ -310,6 +310,10 @@ default:
   `~/.themes/<nama>/cinnamon/cinnamon.css`. Kalau CSS Catppuccin tidak kompatibel
   dengan Cinnamon 6.4, kembalikan tema bawaan:
   `gsettings set org.cinnamon.theme name ''`.
+- Ikon Cinnamon memakai **Zafiro Nord Dark Black** (`~/.icons/Zafiro-Nord-Dark-Black`).
+  Cek: `gsettings get org.cinnamon.desktop.interface icon-theme` harus
+  `'Zafiro-Nord-Dark-Black'`. Kalau ikon aplikasi belum berubah, restart aplikasi
+  atau sesi CRD.
 
 ---
 

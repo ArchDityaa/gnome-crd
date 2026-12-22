@@ -96,6 +96,12 @@ if sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.interfa
 else
   echo "[WARN] Catppuccin theme tidak terpasang."
 fi
+if [ -d /home/runner/.icons/Zafiro-Nord-Dark-Black ] &&
+   sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.interface icon-theme 2>/dev/null | grep -q 'Zafiro-Nord-Dark-Black'; then
+  echo -e "${C_GREEN}[OK] Icon theme Cinnamon Zafiro-Nord-Dark-Black terpasang.${C_NC}"
+else
+  echo "[WARN] Icon theme Cinnamon Zafiro-Nord-Dark-Black belum cocok."
+fi
 echo "::endgroup::"
 
 echo "::group::[CHECK] timezone (Asia/Jakarta)"

@@ -78,6 +78,14 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Ikon Cinnamon 26 diganti ke Zafiro Nord Dark Black.**
+  `scripts/cinnamon/16-install-catppuccin-theme-macchiato-mauve.sh` tidak lagi
+  memasang Papirus untuk Cinnamon; theme Cinnamon diambil dari upstream
+  `zayronxio/Zafiro-Nord-Dark`, dipasang di `~/.icons/Zafiro-Nord-Dark-Black`,
+  dan `gsettings` `icon-theme` diset ke `Zafiro-Nord-Dark-Black` (mirip dengan
+  ikon yang dipakai di lingkungan pengguna). `papirus-icon-theme` dihapus dari
+  paket Cinnamon; GNOME 24.04 tetap memakai Papirus-Dark. Dokumentasi, workflow,
+  dan verifikasi ikut diperbarui.
 - **Desktop Cinnamon 26 kini bersih tanpa shortcut aplikasi.**
   Pemasangan shortcut di `13-install-safe-upgrade-helper.sh` dan step
   `Create Desktop Shortcuts` dihapus; step diganti `Ensure Clean Desktop`

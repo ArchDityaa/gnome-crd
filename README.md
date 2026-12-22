@@ -169,7 +169,7 @@ Chrome Remote Desktop versi terbaru tersedia.
 | **VS Code** | `code` |
 | **Chrome Remote Desktop** | Jalur akses utamanya |
 | **virt-manager + libvirt/QEMU** | Untuk menjalankan VM di dalamnya (nested). GNOME juga menyertakan GNOME Boxes |
-| **Catppuccin Macchiato + Mauve** | Theme GTK/Cinnamon Shell, ikon Papirus, kursor, font JetBrainsMono Nerd Font (workflow Cinnamon 26 & GNOME 24.04 — workflow Wayland BETA memakai tema default GNOME/Ubuntu dengan **dark mode otomatis**) |
+| **Catppuccin Macchiato + Mauve** | Theme GTK/Cinnamon Shell, ikon Zafiro Nord Dark Black (Cinnamon 26) & Papirus (GNOME 24.04), kursor, font JetBrainsMono Nerd Font — workflow Wayland BETA memakai tema default GNOME/Ubuntu dengan **dark mode otomatis** |
 | **safe-upgrade** | Pengganti `apt upgrade` yang tidak memutus sesi |
 
 Plus: timezone **WIB (Asia/Jakarta)**, screensaver & lock dimatikan. Workflow
@@ -552,7 +552,8 @@ actionlint -ignore SC2016 -ignore SC2034 -ignore SC2012 \
 ## Kredit
 
 - [Catppuccin](https://github.com/catppuccin) — theme GTK, kursor, terminal, wallpaper
-- [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) — icon theme
+- [Zafiro Nord Dark](https://github.com/zayronxio/Zafiro-Nord-Dark) — icon theme Cinnamon 26
+- [Papirus](https://github.com/PapirusDevelopmentTeam/papirus-icon-theme) — icon theme GNOME 24.04
 - [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts) — JetBrainsMono
 - Google Chrome Remote Desktop
 - [Simple Icons](https://simpleicons.org/) — ikon sosial (CC0)

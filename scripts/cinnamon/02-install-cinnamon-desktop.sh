@@ -76,7 +76,6 @@ sudo NEEDRESTART_MODE=l DEBIAN_FRONTEND=noninteractive apt-get install -y \
   adwaita-icon-theme \
   fonts-cantarell \
   fonts-liberation \
-  papirus-icon-theme \
   eog \
   evince \
   gnome-calculator \
