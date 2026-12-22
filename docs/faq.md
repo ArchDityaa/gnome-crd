@@ -8,7 +8,7 @@ Biayanya bergantung visibilitas repo:
 - **Repo publik** → runner publik **tidak memakai kuota menit** — gratis dan
   tidak terbatas. Namun URL form otorisasi bertoken tampil di log/Job Summary
   publik: workflow menuntut konfirmasi **`confirm_public`** saat *Run
-  workflow*, menerapkan mitigasi (window 10 menit, PIN non-default wajib,
+  workflow*, menerapkan mitigasi (window 15 menit, PIN non-default wajib,
   submit dibatasi), dan **risiko pembajakan sesi Anda tanggung sendiri**.
 - **Repo private** → run memakai kuota menit gratis akun Anda (2.000
   menit/bulan untuk akun gratis). Satu run 6 jam = 360 menit, jadi sekitar
@@ -43,7 +43,7 @@ Kalau ketiganya menghalangi dan Anda tetap ingin jalan, ada dua jalan keluar:
 
 Maksimum **6 jam** per run (batas job GitHub-hosted). Workflow mengatur
 `timeout-minutes: 360` dan menghitung sisa waktu dari awal job, lalu runner
-dimatikan. Window otorisasi (±30 menit di repo private, ±10 menit di repo
+dimatikan. Window otorisasi (±30 menit di repo private, ±15 menit di repo
 publik) memakai bagian dari waktu tersebut.
 
 ## Apakah data saya tersimpan?
@@ -133,7 +133,7 @@ OAuth tidak disimpan di browser.
 ## Kalau kode auth gagal, apakah harus re-run workflow?
 
 **Tidak**, selama window otorisasi masih berjalan (±30 menit repo private,
-±10 menit repo publik — di repo publik submit dibatasi maksimal 3x per run).
+±15 menit repo publik — di repo publik submit dibatasi maksimal 3x per run).
 Setelah registrasi gagal, form aktif lagi. Ambil kode **baru** di halaman
 headless, lalu submit lagi ke form yang sama. Workflow akan mencoba
 mendaftarkan kode baru tanpa re-run.
@@ -151,9 +151,11 @@ Anda bisa mengirim perintah CRD dari HP/jaringan lain setelah desktop siap.
 
 **Tidak perlu akun Cloudflare.** Quick tunnel membuat URL acak
 `https://....trycloudflare.com` tanpa login. Konsekuensinya tidak ada SLA;
-workflow menunggu URL lolos pemeriksaan HTTPS sebelum menampilkannya, tetapi
-resolver DNS di jaringan pengguna mungkin masih perlu 30–60 detik. URL juga
-bisa berubah kalau tunnel restart.
+sejak Desember 2026 record DNS quick tunnel bisa telat terbit beberapa menit.
+Workflow menunggu nameserver otoritatif Cloudflare (`kevin`/`marjory.ns.cloudflare.com`)
+menjawab, lalu memeriksa HTTPS lewat IP tersebut, sebelum menampilkan URL — dan
+sengaja tidak bertanya ke resolver sistem agar NXDOMAIN dini tidak ter-cache.
+URL juga bisa berubah kalau tunnel restart.
 
 ## Apakah form web aman? Siapa yang bisa submit?
 
@@ -171,7 +173,7 @@ publik selama run. Karena itu:
 
 - **repo private tetap disarankan** — URL hanya terlihat oleh Anda;
 - di repo publik, workflow **mewajibkan konfirmasi** `confirm_public`,
-  memangkas window jadi ±10 menit, **menolak PIN default**, membatasi submit
+  memangkas window jadi ±15 menit, **menolak PIN default**, membatasi submit
   (10/menit, maks 3 per run), dan menampilkan banner risiko di halaman form —
   tapi risikonya tidak bisa dihilangkan dan **Anda yang menanggung**;
 - jangan bagikan URL form,

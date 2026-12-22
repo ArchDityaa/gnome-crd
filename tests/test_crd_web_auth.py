@@ -211,7 +211,11 @@ exec sleep 30
         curl = self.bin_dir / "curl"
         curl.write_text(
             """#!/usr/bin/env bash
-[ "${MOCK_HEALTH:-fail}" = "success" ]
+if [ "${MOCK_HEALTH:-fail}" = "success" ]; then
+  echo 200
+else
+  echo 503
+fi
 """
         )
         curl.chmod(0o755)
@@ -242,14 +246,16 @@ exec sleep 30
             check=False,
         )
 
-    def test_registered_tunnel_is_accepted_when_public_health_probe_fails(self) -> None:
+    def test_registered_tunnel_starts_without_blocking_on_public_dns(self) -> None:
+        probe = self.root / "dns-probe.py"
+        probe.write_text("raise SystemExit(1)\n")
         result = self.run_helper(
             'crd_tunnel_start; printf "url=%s healthy=%s\\n" '
-            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"'
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"',
+            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("url=https://quic.trycloudflare.com healthy=false", result.stdout)
-        self.assertIn("belum berhasil", result.stdout)
 
     def test_http2_tunnel_provides_a_second_url(self) -> None:
         result = self.run_helper(
@@ -262,13 +268,31 @@ exec sleep 30
             result.stdout,
         )
 
-    def test_public_health_success_is_recorded(self) -> None:
+    def test_wait_ready_marks_tunnel_healthy_after_dns_and_https(self) -> None:
+        probe = self.root / "dns-probe.py"
+        probe.write_text("print('1.2.3.4')\n")
         result = self.run_helper(
-            'crd_tunnel_start; printf "healthy=%s\\n" "${CRD_TUNNEL_HEALTHY[0]}"',
+            'crd_tunnel_start && crd_tunnel_wait_ready "$(( $(date +%s) + 5 ))"; '
+            'printf "healthy=%s\\n" "${CRD_TUNNEL_HEALTHY[0]}"',
+            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
             MOCK_HEALTH="success",
+            CRD_TUNNEL_DNS_INTERVAL="1",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("healthy=true", result.stdout)
+
+    def test_wait_ready_times_out_while_dns_is_not_published(self) -> None:
+        probe = self.root / "dns-probe.py"
+        probe.write_text("raise SystemExit(1)\n")
+        result = self.run_helper(
+            'crd_tunnel_start; rc=0; '
+            'crd_tunnel_wait_ready "$(( $(date +%s) + 2 ))" || rc=$?; '
+            'printf "rc=%s healthy=%s\\n" "$rc" "${CRD_TUNNEL_HEALTHY[0]}"',
+            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
+            CRD_TUNNEL_DNS_INTERVAL="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("rc=1 healthy=false", result.stdout)
 
     def test_fails_when_no_tunnel_connection_is_registered(self) -> None:
         result = self.run_helper("crd_tunnel_start", CLOUDFLARED_MODE="fail")

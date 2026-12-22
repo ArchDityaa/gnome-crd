@@ -64,8 +64,11 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 When the desktop is ready, the workflow exposes a Chrome Remote Desktop
 authorization form through Cloudflare quick tunnels. If available, it prints up
-to two URLs (QUIC and HTTP/2) for the same form; both still use Cloudflare and
-are not independent tunnel providers. The form URL contains a **random
+the workflow waits until the tunnel hostname is actually published in
+Cloudflare's authoritative DNS (then checks HTTPS) before printing the URL,
+because quick tunnel names can take several minutes to become reachable. If QUIC
+fails it falls back to HTTP/2; both still use Cloudflare and are not independent
+tunnel providers. The form URL contains a **random
 128-bit token** that acts as a temporary credential. Anyone who opens that URL
 can submit a registration command to your desktop.
 
@@ -258,11 +261,11 @@ After installation finishes (**~20–40 minutes**), the log shows:
 [OK] FORM OTORISASI SIAP
 ```
 
-The form URLs also appear in the run's **Job Summary**. Try the first tunnel;
-if it does not open, try the other URL (from your phone or another network is
-fine). A registered tunnel is still shown even if the initial public HTTPS
-probe has not succeeded. If Cloudflare shows **1033/502**, wait ~15 seconds and
-refresh — the tunnel may still be warming up.
+The form URL also appears in the run's **Job Summary**. The URL is shown only
+after Cloudflare's authoritative DNS answers and the public HTTPS check passes
+(up to ~15 minutes), so it can be opened from your phone or another network. If
+Cloudflare shows **1033/502**, wait ~15 seconds and refresh — the tunnel may
+still be warming up at the Cloudflare edge.
 
 Then:
 
@@ -364,15 +367,15 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   work and push results elsewhere, because the VM is destroyed afterwards.
 - **Disposable instance.** Nothing persists between runs.
 - **Limited auth window.** After the desktop is ready, the web form accepts a
-  command for ~30 minutes (private repo) or ~10 minutes (public repo) only. If
+  command for ~30 minutes (private repo) or ~15 minutes (public repo) only. If
   it expires, the workflow fails and must be re-run (the `.deb` cache makes
   re-runs faster).
-- **Cloudflare quick tunnels have no SLA.** URLs are random and may need a
-  refresh on first open. The workflow tries separate QUIC and HTTP/2 endpoints
-  to provide another URL to try; both still depend on Cloudflare. Registered
-  connections are shown even if the initial public HTTPS probe fails. If all
-  tunnels die, the workflow tries to restart up to 3 times and prints the
-  active URL.
+- **Cloudflare quick tunnels have no SLA.** URLs are random and their public
+  DNS record can take several minutes to appear. The workflow waits for
+  Cloudflare's authoritative DNS to answer and HTTPS to pass before printing the
+  URL (up to ~15 minutes; after that the URL is still shown with a warning). If
+  the tunnel dies, the workflow restarts it up to 3 times and prints the new,
+  ready URL.
 - **Use within GitHub Actions ToS.** GitHub permits Actions for *production,
   testing, deployment, or publication* of software. This repo is intended for
   **experiments and tool testing**; don't use it as general-purpose hosting or
@@ -404,7 +407,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 | Workflow missing from the Actions tab | Actions not enabled → **Settings → Actions → General → Allow all actions**. |
 | Workflow stops with "Konfirmasi diperlukan" | Public repo without risk confirmation. Tick **`confirm_public`** on the *Run workflow* form (at your own risk), or use a private copy (**Use this template → Private**). |
 | Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Tunnel tidak bisa dibuat`, re-run the workflow (the `.deb` cache is reused). |
-| Cloudflare 1033/502 or the form page does not load | The tunnel may be warming up. Wait ~15 seconds and refresh, then try the other URL in the log/Job Summary. If all tunnels die, the workflow attempts a restart and prints the active URL. |
+| Cloudflare 1033/502 or the form page does not load | The tunnel may be warming up at the Cloudflare edge. Wait ~15 seconds and refresh. If no URL is shown in the log yet, the workflow is still waiting for public DNS (look for `Menunggu DNS publik Cloudflare`). |
 | Registration through the form fails | The OAuth code expired or was already used. Get a **fresh** command at <https://remotedesktop.google.com/headless>, then submit it again in the same form. No re-run needed while the authorization window is open. |
 | Submit rejected "Terlalu banyak percobaan"/"Batas percobaan" | You are on a public repo: submissions are rate-limited (10/min) and capped at 3 per run. Wait ~1 minute, or re-run the workflow. |
 | Workflow stops with "Mode publik menuntut CRD_PIN non-default" | A public repo rejects the `123456` PIN. Create the **`CRD_PIN`** secret (min. 6 digits, not 123456) under **Settings → Secrets and variables → Actions**, then re-run. |

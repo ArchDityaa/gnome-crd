@@ -20,12 +20,12 @@ RUNNER_UID=$(id -u runner)
 # Mode publik: URL form (ber-token) terbaca siapa pun di log/Job Summary
 # publik, sehingga sesi bisa dibajak. Risiko sudah dikonfirmasi user lewat
 # input "confirm_public" di workflow. Mitigasi di sini:
-#   - window otorisasi dipangkas 30 -> 10 menit,
+#   - window otorisasi dipangkas 30 -> 15 menit,
 #   - PIN default ditolak (lihat cek CRD_PIN di bawah),
 #   - banner peringatan ekstra di log + Job Summary (announce_url).
 REPO_PUBLIC="${REPO_PUBLIC:-false}"
 if [ "$REPO_PUBLIC" = "true" ]; then
-  TIMEOUT_MINUTES=10
+  TIMEOUT_MINUTES=15
   info "Mode publik: window otorisasi dipangkas jadi ${TIMEOUT_MINUTES} menit"
 fi
 
@@ -128,11 +128,11 @@ announce_url() {
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
     kv "URL tunnel $((index + 1))" "${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
     if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
-      warn "Pemeriksaan HTTPS belum berhasil · coba URL ini jika URL lain gagal"
+      warn "DNS publik/HTTPS tunnel belum terverifikasi · coba buka setelah beberapa saat atau jalankan ulang workflow"
     fi
   done
   echo ""
-  echo "    1. Buka URL di atas (error Cloudflare? tunggu ~15 detik lalu refresh)."
+  echo "    1. Buka URL di atas (tunggu jika muncul 1033/502; URL sudah dicek DNS publiknya)."
   echo "    2. Buka https://remotedesktop.google.com/headless -> Begin -> Next -> Authorize."
   echo "    3. Salin perintah \"Debian Linux\", tempel di form, lalu submit."
   echo ""
@@ -159,7 +159,7 @@ announce_url() {
         echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
       done
       echo ""
-      echo "_Jika muncul error Cloudflare (1033/502), tunggu ~15 detik lalu refresh atau coba URL tunnel lainnya._"
+      echo "_URL ditampilkan setelah DNS publik Cloudflare menjawab. Jika muncul ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain (resolver mungkin menyimpan cache NXDOMAIN)._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -201,14 +201,7 @@ register_command() {
 
 RESULT=""
 
-if ! start_tunnel; then
-  warn "Tunnel QUIC gagal · mencoba http2"
-fi
-if ! start_tunnel http2; then
-  warn "Tunnel http2 alternatif gagal dibuat"
-fi
-
-if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
+if ! crd_tunnel_ensure_public ""; then
   fail "Cloudflare quick tunnel tidak dapat dibuat"
   crd_tunnel_print_logs
 
@@ -218,6 +211,9 @@ if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
   fail "Tunnel tidak dapat dibuat"
   exit 1
 else
+  DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+  python3 "$SERVER" set-status waiting \
+    "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
   announce_url
   info "Menunggu perintah dari form (maks. ${TIMEOUT_MINUTES} menit)"
 
@@ -249,13 +245,16 @@ else
     if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       warn "Tunnel berhenti · restart ${TUNNEL_RESTARTS}/3"
-      if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! start_tunnel; then
+      if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! crd_tunnel_ensure_public ""; then
         python3 "$SERVER" set-status failed \
           "Tunnel bermasalah. Jalankan ulang workflow." \
           --error "cloudflared berhenti berulang kali" || true
         fail "Tunnel tidak dapat dipertahankan"
         exit 1
       fi
+      DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+      python3 "$SERVER" set-status waiting \
+        "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
       announce_url
     fi
 

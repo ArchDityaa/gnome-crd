@@ -32,7 +32,7 @@ pengambilalihan sesi CRD. Karena itu:
 - **Repo publik** diizinkan hanya setelah konfirmasi eksplisit: centang input
   **`confirm_public`** pada form *Run workflow* (step pertama:
   `Wajib konfirmasi risiko mode publik`). Mitigasi otomatis aktif — window
-  otorisasi dipangkas 30 → 10 menit, PIN default `123456` **ditolak** (wajib
+  otorisasi dipangkas 30 → 15 menit, PIN default `123456` **ditolak** (wajib
   secret `CRD_PIN`), submit di-rate-limit dan dibatasi 3x per run, serta banner
   risiko tampil di halaman form. **Risiko pembajakan sesi tetap ada dan Anda
   yang menanggungnya.**
