@@ -5,10 +5,10 @@ Dipakai oleh `.github/workflows/gnome24.yml` (STEP 17),
 `.github/workflows/cinnamon.yml` (STEP 17), dan
 `.github/workflows/gnome26-wayland-beta.yml` (STEP 14). Workflow menjalankan
 server ini di 127.0.0.1, lalu mengeksposnya
-lewat tunnel publik terverifikasi (localhost.run/Pinggy/Cloudflare/owned).
-User membuka URL publik, meng-*authorize* akun Google di halaman headless CRD,
-lalu mem-paste perintah `start-host` ke form. Perintah disimpan ke file dan
-diproses oleh workflow.
+lewat tunnel publik terverifikasi (Cloudflare Named/Tailscale bila
+dikonfigurasi, localhost.run/Pinggy/Cloudflare quick). User membuka URL publik,
+meng-*authorize* akun Google di halaman headless CRD, lalu mem-paste perintah
+`start-host` ke form. Perintah disimpan ke file dan diproses oleh workflow.
 
 Kenapa ada: kode OAuth `--code=...` dari Google bersifat sekali pakai dan cepat
 kadaluarsa, sedangkan instalasi desktop butuh 20-40 menit. Dengan form ini kode
@@ -79,8 +79,9 @@ STATUS_FILE = os.path.join(STATE_DIR, "status.json")
 MAX_BODY_BYTES = 16 * 1024
 MAX_COMMAND_BYTES = 4096
 
-# Hardening khusus mode publik: URL form bisa dibaca siapa pun, jadi submit
-# dijaga agar penyerap tidak bisa men-spam perintah registrasi.
+# Hardening khusus mode publik: URL form (token di fragmen #) dan kunci E2E
+# bisa dibaca siapa pun, jadi submit dijaga agar penyerang tidak bisa
+# men-spam perintah registrasi.
 PUBLIC_RATE_LIMIT = 10          # maks submit per jendela (mode publik)
 PUBLIC_RATE_WINDOW = 60         # jendela sliding (detik)
 PUBLIC_SUBMIT_CAP = 3           # maks perintah diterima per run (= 3 retry)
@@ -1055,7 +1056,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
     <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
     <span>
       <strong data-i18n="public.title">MODE PUBLIK — risiko ditanggung sendiri.</strong>
-      <span data-i18n="public.desc">URL form ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.</span>
+      <span data-i18n="public.desc">URL form dan kunci E2E ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL maupun kunci E2E; tutup tab ini setelah selesai.</span>
     </span>
   </div>
   <div class="public-banner" id="token-missing" hidden role="alert">
@@ -1296,7 +1297,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.device": "Device tidak muncul? Tunggu status berhasil, refresh halaman Remote Access, lalu cek service chrome-remote-desktop@runner.",
       "help.pin": "PIN default adalah 123456, kecuali Anda mengatur secret CRD_PIN.",
       "public.title": "MODE PUBLIK — risiko ditanggung sendiri.",
-      "public.desc": "URL form dan kunci E2E ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.",
+      "public.desc": "URL form dan kunci E2E ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL maupun kunci E2E; tutup tab ini setelah selesai.",
       "privacy": "Token ada di bagian # URL (tidak dikirim ke tunnel) dan perintah dienkripsi E2E di browser. Jangan bagikan URL/kunci ini.",
       "token.missing": "Token tidak ditemukan di URL. Buka ulang URL lengkap yang berakhiran #token dari log workflow.",
       "e2e.label": "Kunci enkripsi E2E",
@@ -1409,7 +1410,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.device": "Device not showing up? Wait for success, refresh Remote Access, then check chrome-remote-desktop@runner.",
       "help.pin": "The default PIN is 123456 unless you configured the CRD_PIN secret.",
       "public.title": "PUBLIC MODE — at your own risk.",
-      "public.desc": "This form URL and E2E key are readable by anyone in the public logs/Job Summary. Someone else could register this desktop to their Google account and hijack your session. Do not share the URL; close this tab when done.",
+      "public.desc": "This form URL and E2E key are readable by anyone in the public logs/Job Summary. Someone else could register this desktop to their Google account and hijack your session. Do not share the URL or E2E key; close this tab when done.",
       "privacy": "The token lives in the URL #fragment (not sent to the tunnel) and commands are end-to-end encrypted in the browser. Do not share the URL/key.",
       "token.missing": "Token missing from the URL. Reopen the full URL ending with #token from the workflow log.",
       "e2e.label": "E2E encryption key",
@@ -2283,6 +2284,29 @@ def _public_gate() -> str | None:
     return None
 
 
+_SUBMIT_STATE_ERRORS = {
+    "registering": "Perintah sedang diproses. Tunggu sampai selesai.",
+    "success": "Registrasi sudah berhasil. Tidak perlu submit lagi.",
+    "timeout": "Waktu tunggu sudah habis. Jalankan ulang workflow.",
+}
+
+
+def _submit_block_error(status: dict) -> str | None:
+    """Tolak submit pada state terkunci atau setelah deadline lewat."""
+    state = status.get("state", "waiting")
+    if isinstance(state, str) and state in _SUBMIT_STATE_ERRORS:
+        return _SUBMIT_STATE_ERRORS[state]
+    deadline = status.get("deadline")
+    if (
+        isinstance(deadline, (int, float))
+        and not isinstance(deadline, bool)
+        and deadline > 0
+        and deadline <= _now()
+    ):
+        return "Waktu tunggu sudah habis. Jalankan ulang workflow."
+    return None
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "crd-web-auth/3.0"
     sys_version = ""
@@ -2351,6 +2375,12 @@ class Handler(BaseHTTPRequestHandler):
             self._not_found()
             return
 
+        status = read_status()
+        block_error = _submit_block_error(status)
+        if block_error:
+            self._json(409, {"ok": False, "error": block_error})
+            return
+
         gate_error = _public_gate()
         if gate_error:
             self._json(429, {"ok": False, "error": gate_error})
@@ -2381,14 +2411,9 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         status = read_status()
-        state = status.get("state", "waiting")
-        if state in ("registering", "success", "timeout"):
-            messages = {
-                "registering": "Perintah sedang diproses. Tunggu sampai selesai.",
-                "success": "Registrasi sudah berhasil. Tidak perlu submit lagi.",
-                "timeout": "Waktu tunggu sudah habis. Jalankan ulang workflow.",
-            }
-            self._json(409, {"ok": False, "error": messages[state]})
+        block_error = _submit_block_error(status)
+        if block_error:
+            self._json(409, {"ok": False, "error": block_error})
             return
         if os.path.exists(PROCESSING_FILE):
             self._json(409, {"ok": False, "error": "Perintah sedang diproses."})

@@ -34,35 +34,38 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
     mengumumkan `https://<tunnel>/#TOKEN` beserta kunci E2E, memantau perubahan
     `tunnel-signature`/`primary-url` untuk announce ulang/failover, dan
     melakukan cleanup manager.
-  - Workflow ketiga varian meneruskan secret tunnel opsional + variable
-    `CRD_TUNNEL_PROVIDERS`, dan memasang Tailscale bila `TS_AUTHKEY` diisi.
+  - Workflow ketiga varian meneruskan secret tunnel opsional, variable
+    `CRD_TS_HOSTNAME` dan `CRD_TUNNEL_PROVIDERS`, serta memasang Tailscale bila
+    `TS_AUTHKEY` diisi.
   - Test baru untuk crypto E2E, handler header/health/status/submit,
     verifikasi DNS/HTTPS/nonce, pemilihan provider, failover, redaksi rahasia,
     serta cleanup process-group.
 
 ### Fixed
 
-- **Tunnel form otorisasi kini memakai localhost.run lebih dulu, dengan
-  fallback Cloudflare quick tunnel yang menunggu DNS.** Sejak pertengahan
-  Desember 2026 Cloudflare menunda penerbitan record DNS quick tunnel (bisa
-  8–12+ menit), sehingga pengecekan HTTPS 45 detik di runner selalu gagal dan
-  workflow memulai tunnel baru (nama baru, hitungan mundur ulang); URL yang
-  diumumkan terlalu dini juga membuat browser pengguna menerima `NXDOMAIN` yang
-  ter-cache lama. Sekarang:
-  - tunnel SSH **localhost.run** (`https://<acak>.app.lhr.life`) dipakai lebih
-    dulu karena URL-nya langsung resolve dan terverifikasi `/health` dalam
-    hitungan detik; bila gagal, baru fallback Cloudflare QUIC/HTTP2;
-  - untuk fallback Cloudflare, runner memeriksa record A langsung ke nameserver
-    otoritatif (`kevin`/`marjory.ns.cloudflare.com`) lewat
-    `scripts/lib/dns-probe.py`, tanpa bertanya ke resolver sistem (mencegah
-    negative caching), lalu mengecek HTTPS dengan `curl --resolve` sampai
-    endpoint `/health` membalas 200;
-  - tunnel QUIC yang sudah terdaftar dipertahankan dan ditunggu (maks ±15
-    menit) alih-alih dibunuh lalu diganti HTTP/2;
-  - URL baru diumumkan setelah siap, dan window otorisasi baru dimulai saat URL
-    siap (repo publik 10 → 15 menit) sehingga waktu tunggu DNS tidak memakan
-    jatah submit;
-  - test unit untuk parser DNS dan helper tunnel ditambahkan.
+- **URL tunnel form otorisasi tidak lagi diumumkan sebelum benar-benar siap.**
+  Sejak pertengahan Desember 2026 Cloudflare menunda penerbitan record DNS
+  quick tunnel (bisa 8–12+ menit), sehingga pengecekan HTTPS singkat di runner
+  gagal dan URL yang diumumkan terlalu dini membuat browser menerima `NXDOMAIN`
+  yang ter-cache lama. Sekarang:
+  - manager menjalankan provider secara paralel (Cloudflare Named/Tailscale bila
+    secret diisi, localhost.run, Pinggy, Cloudflare quick) dan memverifikasi
+    kandidat lewat DNS (nameserver otoritatif Cloudflare untuk
+    `trycloudflare.com`), HTTPS `curl --resolve`, serta `/api/health` ber-nonce;
+  - URL baru diumumkan setelah lolos verifikasi; tunnel yang sudah terdaftar
+    dipertahankan dan ditunggu (maks ±15 menit) alih-alih langsung dibunuh bila
+    probe pertama lambat;
+  - provider dengan prioritas terbaik menjadi jalur utama, cadangan tetap
+    hangat, dan failover mengumumkan URL pengganti yang sudah terverifikasi;
+  - window otorisasi baru dimulai setelah URL siap (repo publik 10 → 15 menit)
+    sehingga waktu tunggu tunnel tidak memakan jatah submit.
+- **Submit setelah deadline ditolak sebelum rate-limit publik.** Server menolak
+  state terkunci/deadline lewat dengan 409 sebelum `_public_gate()` (tidak
+  memakai kuota submit), dan ketiga skrip authorize meninggalkan status
+  `timeout` saat window habis. Validasi hostname DNS diperketat (label kosong
+  dan tanda hubung di ujung ditolak), peringatan mode publik kini menyebut URL
+  + kunci E2E, dokumentasi setup Cloudflare Named/Tailscale dilengkapi, dan
+  utilitas `dns-probe.py` duplikat dihapus.
 
 ### Changed
 

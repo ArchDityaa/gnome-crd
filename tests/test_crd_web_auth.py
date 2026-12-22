@@ -360,6 +360,11 @@ class HeaderAuthServerTest(unittest.TestCase):
         self.assertFalse(pathlib.Path(crd.COMMAND_FILE).exists())
 
     def test_submit_accepts_encrypted_command(self) -> None:
+        crd.set_status(
+            "waiting",
+            "Menunggu perintah Chrome Remote Desktop...",
+            deadline=int(time.time()) + 60,
+        )
         status, body, _ = self.request(
             "POST", "/api/submit", body=self.encrypted_body(GOOGLE_CMD),
             headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
@@ -381,6 +386,23 @@ class HeaderAuthServerTest(unittest.TestCase):
         )
         self.assertEqual(status, 400)
         self.assertIn("Kunci E2E", json.loads(body)["error"])
+
+    def test_submit_rejects_expired_deadline_before_public_gate(self) -> None:
+        crd.set_status(
+            "waiting",
+            "Menunggu perintah Chrome Remote Desktop...",
+            deadline=int(time.time()) - 1,
+        )
+        crd.PUBLIC_MODE = True
+        status, body, _ = self.request(
+            "POST", "/api/submit", body=self.encrypted_body(GOOGLE_CMD),
+            headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 409)
+        self.assertIn("Waktu tunggu", json.loads(body)["error"])
+        self.assertFalse(pathlib.Path(crd.COMMAND_FILE).exists())
+        self.assertEqual(crd._SUBMIT_ACCEPTED, 0)
+        self.assertEqual(crd._SUBMIT_TIMES, [])
 
 
 class CrdTunnelManagerTest(unittest.TestCase):

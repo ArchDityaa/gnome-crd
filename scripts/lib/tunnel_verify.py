@@ -23,7 +23,10 @@ AUTHORITATIVE_NS = ("kevin.ns.cloudflare.com", "marjory.ns.cloudflare.com")
 AUTHORITATIVE_FALLBACK_IPS = ("108.162.193.191", "173.245.58.193")
 PUBLIC_RESOLVERS = ("1.1.1.1", "8.8.8.8", "9.9.9.9")
 DNS_TIMEOUT = 2.0
-HOST_RE = re.compile(r"^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$")
+HOST_RE = re.compile(
+    r"^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+"
+    r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+)
 
 
 def _build_query(name: str) -> tuple[int, bytes]:
