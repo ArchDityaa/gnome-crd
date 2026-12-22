@@ -22,10 +22,12 @@ PipeWire, input keyboard/mouse, dan animasi desktop aktif.
 
 ## 1. PENTING: Visibilitas repo — private disarankan, publik dengan konfirmasi
 
-Workflow ini menampilkan **URL form otorisasi yang berisi token rahasia** di log
-dan Job Summary (via tunnel localhost.run, fallback Cloudflare quick tunnel). Di repo publik, siapa pun yang
-milik link repo bisa membaca log tersebut — termasuk token yang memungkinkan
-pengambilalihan sesi CRD. Karena itu:
+Workflow ini menampilkan **URL form otorisasi (token di fragmen `#`) dan kunci
+E2E** di log dan Job Summary, lewat manager multi-provider (Cloudflare
+Named/Tailscale bila secret diisi, localhost.run, Pinggy, Cloudflare quick). Di
+repo publik, siapa pun yang memiliki link repo bisa membaca log tersebut —
+termasuk token dan kunci E2E yang memungkinkan pengambilalihan sesi CRD. Karena
+itu:
 
 - **Repo private** tetap jalur yang disarankan (aman): workflow langsung
   berjalan.
@@ -351,7 +353,7 @@ Di workflow, cari penanda:
 ### 9.1 Workflow gagal pada step "Wajib konfirmasi risiko mode publik"
 
 **Penyebab:** Repo publik tanpa konfirmasi risiko. URL form otorisasi berisi
-token dan akan terbaca publik.
+token dan kunci E2E, dan akan terbaca publik.
 
 **Solusi:** Pilih salah satu:
 - jalur aman — buat private copy via **Use this template → Private** (bukan
@@ -463,12 +465,14 @@ run, lalu job berakhir. Untuk sesi lebih lama, jalankan ulang workflow.
 - **Dialog Welcome GNOME** muncul pada login pertama sesi baru; tutup dengan
   **Next/Skip** sebelum dipakai.
 - **Audio perlu diaktifkan di klien** dan volume tidak mute.
-- **Keamanan**: URL form mengandung token rahasia; PIN default sebaiknya
-  diganti (wajib di repo publik). **Repo private tetap disarankan** — repo
-  publik diizinkan hanya setelah konfirmasi `confirm_public`; di repo publik,
-  log dan Job Summary (termasuk URL bertoken) terlihat publik dan risiko
-  pembajakan sesi **ditanggung sendiri**. Fork dari repo publik tetap publik;
-  untuk jalur aman gunakan **Use this template → Private**.
+- **Keamanan**: URL form memakai token di fragmen `#` (header
+  `X-CRD-Token`) dan kunci E2E 16 karakter untuk enkripsi perintah di browser;
+  PIN default sebaiknya diganti (wajib di repo publik). **Repo private tetap
+  disarankan** — repo publik diizinkan hanya setelah konfirmasi `confirm_public`;
+  di repo publik, log dan Job Summary (termasuk URL, token, dan kunci E2E)
+  terlihat publik dan risiko pembajakan sesi **ditanggung sendiri**. Fork dari
+  repo publik tetap publik; untuk jalur aman gunakan **Use this template →
+  Private**.
 
 ---
 

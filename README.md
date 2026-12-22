@@ -18,9 +18,10 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 
 > [!IMPORTANT]
 > **Repo private tetap disarankan; repo publik diizinkan dengan konfirmasi
-> risiko.** Workflow menampilkan URL form otorisasi yang mengandung token di
-> log dan Job Summary. Di repo publik, siapa pun bisa membacanya — orang lain
-> bisa mendaftarkan desktop Anda ke akun Google-nya dan **membajak sesi**.
+> risiko.** Workflow menampilkan URL form (token di fragmen `#`) dan kunci
+> enkripsi E2E di log dan Job Summary. Di repo publik, siapa pun bisa
+> membacanya — orang lain bisa mendaftarkan desktop Anda ke akun Google-nya
+> dan **membajak sesi**.
 > Karena itu:
 >
 > - Repo **private** → workflow langsung berjalan (aman).
@@ -63,26 +64,32 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 
 ## Visibilitas repo: private disarankan, publik dengan risiko
 
-Saat desktop siap, workflow membuka form otorisasi Chrome Remote Desktop lewat
-tunnel SSH **localhost.run** (`https://<acak>.app.lhr.life`) yang URL-nya
-langsung aktif dalam hitungan detik. Bila localhost.run gagal dari runner,
-workflow beralih ke **Cloudflare quick tunnel** dan menunggu hostname-nya terbit
-di DNS otoritatif Cloudflare (sejak Desember 2026 bisa telat beberapa menit)
-serta lolos pemeriksaan HTTPS sebelum menampilkan URL. Keduanya penyedia tunnel
-pihak ketiga. URL form mengandung **token acak 128-bit** yang berlaku sebagai
-kredensial sementara. Siapa pun yang membuka URL itu bisa mengirim perintah
-registrasi ke desktop Anda.
+Saat desktop siap, workflow menjalankan form otorisasi Chrome Remote Desktop
+lewat `scripts/lib/tunnel-manager.py`, yang menyalakan beberapa penyedia tunnel
+secara paralel: **Cloudflare Named Tunnel** dan **Tailscale Funnel** (bila
+secret milik Anda diisi), **localhost.run**, **Pinggy**, dan **Cloudflare quick
+tunnel**. Setiap kandidat diverifikasi lewat DNS, HTTPS, dan `/api/health`
+dengan **nonce** sebelum URL diumumkan; kandidat dengan prioritas terbaik
+menjadi jalur utama, sisanya tetap hangat sebagai cadangan dengan failover
+otomatis. Tanpa secret tambahan, workflow tetap jalan tanpa akun pihak ketiga.
 
-URL tersebut sengaja ditampilkan di **log Actions** dan **Job Summary** agar Anda
-bisa membukanya. Di repo publik, keduanya bisa dibaca siapa saja — termasuk URL
-bertoken tadi. Karena itu:
+URL form memakai **token acak 128-bit di fragmen `#`** (tidak dikirim ke server
+tunnel) dan wajib dikirim sebagai header `X-CRD-Token`. Perintah `start-host`
+dienkripsi **E2E di browser** (WebCrypto: PBKDF2-SHA256 120.000 iterasi +
+AES-256-CBC + HMAC-SHA256) dengan **kunci E2E 16 karakter** yang ditampilkan
+bersama URL; server menolak token atau kunci yang salah. Tanpa keduanya, form
+mengembalikan 404/400.
+
+URL, token, dan kunci E2E sengaja ditampilkan di **log Actions** dan **Job
+Summary** agar Anda bisa membukanya. Di repo publik, keduanya bisa dibaca siapa
+saja — termasuk URL bertoken dan kunci E2E. Karena itu:
 
 | | **Repo private (disarankan)** | **Repo publik (dengan konfirmasi)** |
 |---|---|---|
 | Menit Actions | pakai kuota (gratis: 2.000 mnt/bulan) | **tidak terbatas** (runner publik) |
 | Window otorisasi | ±30 menit | **±15 menit** |
 | PIN default `123456` | boleh (tak disarankan) | **ditolak** — wajib secret `CRD_PIN` |
-| URL form | hanya Anda (dan collaborator) | **terbaca siapa pun** |
+| URL form + kunci E2E | hanya Anda (dan collaborator) | **terbaca siapa pun** |
 | Risiko pembajakan sesi | kecil | **nyata** — risiko Anda tanggung sendiri |
 | Support bila dibajak | didukung | issue ditutup (`won't fix`) |
 
@@ -96,7 +103,25 @@ Di mode publik, workflow menuntut konfirmasi eksplisit: centang
 form).
 
 > Log repo private tetap sensitif. Jangan bagikan log, artifact, atau Job
-> Summary yang memuat URL form. Tutup tab form setelah selesai.
+> Summary yang memuat URL form dan kunci E2E. Tutup tab form setelah selesai.
+
+### Tunnel milik sendiri (opsional)
+
+Ingin URL tetap dan tidak bergantung tunnel publik acak? Tambahkan secret di
+**Settings → Secrets and variables → Actions**:
+
+- **Cloudflare Named Tunnel:** `CLOUDFLARE_TUNNEL_TOKEN` dan
+  `CLOUDFLARE_TUNNEL_HOSTNAME` (mis. `crd.example.com`). Arahkan ingress tunnel
+  ke `http://localhost:8787`; workflow mengunduh `cloudflared` dan
+  menjalankannya dengan token tersebut.
+- **Tailscale Funnel:** `TS_AUTHKEY`. Workflow memasang Tailscale bila secret
+  ada, lalu manager menjalankan `tailscale up` + `tailscale funnel` ke port
+  form.
+
+Opsional, variable repo `CRD_TUNNEL_PROVIDERS` mengatur provider dan urutannya,
+mis. `owned,tailscale,localhost.run,pinggy,cloudflare` (alias `owned` =
+Cloudflare Named). Bila secret tidak diisi, provider tersebut dilewati dan
+default tetap memakai localhost.run, Pinggy, dan Cloudflare quick.
 
 ---
 
@@ -207,7 +232,7 @@ satu workflow saat menjalankan Actions.
 - Akun **GitHub** (gratis). Runner publik = menit Actions tidak terbatas.
 - Akun **Google** (untuk Chrome Remote Desktop).
 - Browser Chrome/Chromium (untuk membuka halaman Remote Access).
-- Tidak perlu akun Cloudflare — tunnel quick dibuat otomatis oleh workflow.
+- Tidak perlu akun Cloudflare/Tailscale — default memakai localhost.run, Pinggy, dan Cloudflare quick. Secret tunnel milik sendiri bersifat opsional.
 
 Tidak perlu kartu kredit, tidak perlu server, tidak perlu self-hosted runner.
 
@@ -261,11 +286,12 @@ Setelah instalasi selesai (**±20–40 menit**), log akan menampilkan:
 [OK] FORM OTORISASI SIAP
 ```
 
-URL form juga muncul di **Job Summary** run tersebut. URL baru ditampilkan
-setelah DNS otoritatif Cloudflare menjawab dan pemeriksaan HTTPS lolos (maks
-±15 menit), jadi bisa dibuka dari HP atau jaringan lain. Kalau muncul error
-Cloudflare **1033/502**, tunggu ±15 detik lalu refresh — tunnel mungkin masih
-warm-up di edge Cloudflare.
+URL utama, URL cadangan, dan **kunci E2E** juga muncul di **Job Summary** run
+tersebut. URL baru diumumkan setelah DNS, HTTPS, dan `/api/health` ber-nonce
+lolos verifikasi (maks ±15 menit), jadi bisa dibuka dari HP atau jaringan
+lain. Salin **kunci E2E** (format `XXXX-XXXX-XXXX-XXXX`) dari log/Summary; kunci
+itu wajib dimasukkan di form sebelum submit. Bila jalur utama bermasalah, form
+menampilkan jalur cadangan yang sehat dan URL baru diumumkan ulang.
 
 Lalu:
 
@@ -279,9 +305,9 @@ Lalu:
    DISPLAY= /opt/google/chrome-remote-desktop/start-host --code="4/0Ab..." --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$(hostname)
    ```
 
-4. Paste perintah itu ke form, lalu submit.
+4. Paste perintah itu ke form, masukkan **kunci E2E**, lalu submit.
 
-Form menampilkan status secara live. Kalau registrasi gagal (kode salah,
+Form menampilkan status secara live, termasuk jalur tunnel yang sehat. Kalau registrasi gagal (kode salah,
 kedaluwarsa, atau sudah terpakai), **ambil kode BARU** di halaman headless lalu
 submit lagi ke form yang sama — **tidak perlu re-run workflow** selama window
 otorisasi masih berjalan (±30 menit di repo private, ±15 menit di repo publik;
@@ -296,9 +322,9 @@ untuk mempercepat pengisian, dan <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd>
 untuk submit. Perintah dan kode OAuth **tidak** disimpan di browser; hanya
 preferensi bahasa/tema (`crd.lang`, `crd.theme`) yang disimpan di `localStorage`.
 
-> **Jangan bagikan URL form.** URL itu mengandung token acak dan berlaku sebagai
-> kredensial sementara selama window otorisasi (±30 menit di repo private,
-> ±15 menit di repo publik).
+> **Jangan bagikan URL form maupun kunci E2E.** Token ada di fragmen `#` dan
+> kunci E2E melindungi perintah; keduanya berlaku selama window otorisasi
+> (±30 menit di repo private, ±15 menit di repo publik).
 
 ### 5. Tunggu & connect
 
@@ -351,11 +377,11 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 
 > ⚠ **Peringatan Keamanan Penting**
 >
-> URL form otorisasi mengandung **token acak 128-bit** yang berlaku sebagai
-> kredensial sementara (±30 menit di repo private, ±15 menit di repo publik).
-> Siapa pun yang membuka URL tersebut dapat mengirim perintah registrasi ke
-> desktop Anda. **Jangan bagikan URL form** kepada siapa pun, dan tutup tab
-> form setelah selesai.
+> URL form memakai **token acak 128-bit** (di fragmen `#`) dan **kunci E2E 16
+> karakter**; keduanya berlaku sebagai kredensial sementara (±30 menit di repo
+> private, ±15 menit di repo publik). Siapa pun yang mengetahui URL dan kunci
+> E2E dapat mengirim perintah registrasi ke desktop Anda. **Jangan bagikan URL
+> maupun kunci E2E** kepada siapa pun, dan tutup tab form setelah selesai.
 >
 > **Repo private tetap disarankan.** Repo publik diizinkan hanya setelah
 > konfirmasi risiko (centang `confirm_public` saat *Run workflow*); di repo
@@ -376,25 +402,28 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   perintah selama ±30 menit (repo private) atau ±15 menit (repo publik). Kalau
   habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
   lebih cepat).
-- **Tunnel publik memakai layanan pihak ketiga (localhost.run / Cloudflare).**
-  Tunnel utama localhost.run memberi URL acak `*.app.lhr.life` yang langsung
-  aktif; bila gagal, fallback Cloudflare quick tunnel menunggu DNS otoritatif
-  dan HTTPS siap sebelum URL diumumkan (maks ±15 menit; setelah itu URL tetap
-  ditampilkan dengan peringatan). Tidak ada SLA. Jika tunnel mati, workflow
-  mencoba restart hingga 3 kali dan menampilkan URL baru yang sudah siap.
+- **Tunnel publik memakai beberapa provider (localhost.run, Pinggy, Cloudflare
+  quick; opsional Cloudflare Named/Tailscale).** Semua kandidat diverifikasi
+  DNS + HTTPS + `/api/health` ber-nonce; jalur utama dipilih berdasarkan
+  prioritas dan failover ke cadangan yang tetap hangat. Tidak ada SLA untuk
+  provider gratis. Jika manager mati, workflow mencoba restart hingga 3 kali dan
+  mengumumkan URL baru yang sudah terverifikasi.
 - **Gunakan sesuai ToS GitHub Actions.** GitHub mengizinkan Actions untuk
   *production, testing, deployment, atau publication* software. Repo ini
   ditujukan untuk **eksperimen dan pengujian tools**; jangan dipakai sebagai
   hosting/komputasi umum atau untuk penambangan kripto.
 - **Keamanan kredensial:**
-  - URL form mengandung **token acak 128-bit**. Siapa pun yang membuka URL itu
-    selama window otorisasi bisa mengirim perintah registrasi. **Jangan
-    bagikan URL**, dan tutup tab form setelah selesai.
+  - URL form memakai **token acak 128-bit** di fragmen `#` + header
+    `X-CRD-Token`; perintah dienkripsi **E2E** dengan kunci 16 karakter. Siapa
+    pun yang mengetahui URL dan kunci E2E selama window otorisasi bisa
+    mengirim perintah registrasi. **Jangan bagikan URL/kunci E2E**, dan tutup
+    tab form setelah selesai.
   - **Repo private disarankan; repo publik = risiko sendiri.** Di repo publik,
-    log dan **Job Summary** (termasuk URL bertoken) terbaca siapa saja —
-    sesi bisa dibajak. Mode publik memaksa konfirmasi (`confirm_public`),
-    window 15 menit, PIN non-default wajib, dan submit dibatasi; tetap saja
-    risikonya tidak bisa dihilangkan dan **tidak didukung** bila sesi dibajak.
+    log dan **Job Summary** (termasuk URL, token fragmen, dan kunci E2E)
+    terbaca siapa saja — sesi bisa dibajak. Mode publik memaksa konfirmasi
+    (`confirm_public`), window 15 menit, PIN non-default wajib, dan submit
+    dibatasi; tetap saja risikonya tidak bisa dihilangkan dan **tidak
+    didukung** bila sesi dibajak.
   - Kode OAuth (`--code=...`) tetap **sekali pakai**. Kode dibuat setelah desktop
     siap, jadi tidak kedaluwarsa selama instalasi.
   - Ganti PIN default `123456`. Akses CRD tetap butuh login akun Google Anda,
@@ -411,8 +440,9 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 |---|---|
 | Workflow tidak muncul di tab Actions | Actions belum di-*enable* → **Settings → Actions → General → Allow all actions**. |
 | Workflow berhenti dengan "Konfirmasi diperlukan" | Repo publik tanpa konfirmasi risiko. Centang **`confirm_public`** di form *Run workflow* (risiko ditanggung sendiri), atau pakai private copy (**Use this template → Private**). |
-| URL form tidak muncul | Cek log step **Authorize & Register Chrome Remote Desktop (Web UI)**. Kalau ada `[FAIL] Tunnel tidak bisa dibuat`, jalankan ulang workflow (cache `.deb` terpakai). |
-| Halaman form menampilkan error Cloudflare 1033/502 atau gagal dimuat | Tunnel sedang warm-up di edge Cloudflare. Tunggu ±15 detik lalu refresh. Jika URL belum muncul di log, workflow masih menunggu DNS publik (lihat pesan `Menunggu DNS publik Cloudflare`). |
+| URL form tidak muncul | Cek log step **Authorize & Register Chrome Remote Desktop (Web UI)**. Kalau ada `[FAIL] Tunnel publik tidak lolos verifikasi`, jalankan ulang workflow (cache `.deb` terpakai). |
+| Halaman form menampilkan error 502/1033 atau gagal dimuat | Coba URL cadangan yang tampil di log/form (jalur utama mungkin sedang failover). Jika belum ada URL, manager masih menunggu verifikasi DNS + HTTPS + nonce. |
+| Form menolak submit: "Kunci E2E salah" | Salin ulang kunci format `XXXX-XXXX-XXXX-XXXX` dari log/Job Summary (bukan URL token). Kunci berganti tiap run. |
 | Registrasi via form gagal | Kode OAuth sudah kedaluwarsa/terpakai. Ambil perintah **baru** di <https://remotedesktop.google.com/headless>, lalu submit lagi ke form yang sama. Tidak perlu re-run selama window otorisasi. |
 | Submit ditolak "Terlalu banyak percobaan"/"Batas percobaan" | Anda di repo publik: submit di-rate-limit (10/menit) dan dibatasi 3x per run. Tunggu ±1 menit, atau re-run workflow. |
 | Workflow berhenti "Mode publik menuntut CRD_PIN non-default" | Repo publik menolak PIN `123456`. Buat secret **`CRD_PIN`** (min. 6 digit, bukan 123456) di **Settings → Secrets and variables → Actions**, lalu re-run. |
@@ -453,7 +483,12 @@ Panduan pengembangan: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── cinnamon/                # 1 skrip per step workflow Cinnamon 26
 │   ├── wayland/                 # 1 skrip per step workflow GNOME 26 Wayland
 │   │   └── lib/logging.sh       # helper log untuk seluruh step Wayland
-│   ├── crd-web-auth.py          # server form otorisasi (token + status)
+│   ├── crd-web-auth.py          # server form otorisasi (header token + E2E + status)
+│   ├── lib/
+│   │   ├── crd-tunnel.sh        # wrapper bash untuk tunnel-manager
+│   │   ├── tunnel-manager.py    # orkestrasi multi-provider + failover
+│   │   ├── tunnel_verify.py     # DNS + HTTPS + verifikasi health ber-nonce
+│   │   └── dns-probe.py         # probe DNS Cloudflare
 │   └── safe-upgrade.sh          # helper anti-putus-sesi
 ├── assets/
 │   ├── gnome24/                 # apt pin, dconf, .desktop, session, ekstensi

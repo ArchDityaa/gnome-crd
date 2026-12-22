@@ -5,12 +5,22 @@ Jalankan: python3 -m unittest discover -s tests -v
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import importlib.util
+import json
 import os
 import pathlib
+import socket
 import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
+from http.client import HTTPConnection
+from http.server import ThreadingHTTPServer
 
 SERVER = pathlib.Path(__file__).resolve().parents[1] / "scripts" / "crd-web-auth.py"
 SPEC = importlib.util.spec_from_file_location("crd_web_auth", SERVER)
@@ -185,16 +195,210 @@ class PublicModePageTest(unittest.TestCase):
         self.assertEqual(page.count('"public.desc":'), 2)
 
 
-class CrdTunnelHelperTest(unittest.TestCase):
+class E2ECryptoTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.old_key = crd.E2E_KEY
+        crd.E2E_KEY = "ABCD1234EFGH5678"
+
+    def tearDown(self) -> None:
+        crd.E2E_KEY = self.old_key
+
+    def _encrypt(self, command: str, key: str) -> dict:
+        normalized = crd.normalize_e2e_key(key)
+        derived = hashlib.pbkdf2_hmac(
+            "sha256", normalized.encode(), b"crd-e2e-v1", 120000, dklen=64
+        )
+        iv = os.urandom(16)
+        plaintext = json.dumps({"v": 1, "command": command, "ts": 1}).encode()
+        proc = subprocess.run(
+            ["openssl", "enc", "-e", "-aes-256-cbc", "-nosalt",
+             "-K", derived[:32].hex(), "-iv", iv.hex()],
+            input=plaintext, capture_output=True, check=True,
+        )
+        cipher = proc.stdout
+        mac = hmac.new(derived[32:], iv + cipher, hashlib.sha256).digest()
+        return {
+            "v": 1,
+            "iv": base64.b64encode(iv).decode(),
+            "ct": base64.b64encode(cipher).decode(),
+            "mac": base64.b64encode(mac).decode(),
+        }
+
+    def test_normalizes_key(self) -> None:
+        self.assertEqual(crd.normalize_e2e_key("abcd-1234 efgh_5678"), "ABCD1234EFGH5678")
+
+    def test_decrypts_webcrypto_payload(self) -> None:
+        payload = self._encrypt(GOOGLE_CMD, "ABCD-1234-EFGH-5678")
+        command, error = crd.decrypt_e2e_payload(payload)
+        self.assertIsNone(error)
+        self.assertEqual(command, GOOGLE_CMD)
+
+    def test_rejects_wrong_key_and_tampering(self) -> None:
+        payload = self._encrypt(GOOGLE_CMD, "ABCD1234EFGH5678")
+        wrong = dict(payload)
+        wrong["mac"] = base64.b64encode(b"x" * 32).decode()
+        command, error = crd.decrypt_e2e_payload(wrong)
+        self.assertIsNone(command)
+        self.assertIn("Kunci E2E", error or "")
+        crd.E2E_KEY = "ZZZZ1234EFGH5678"
+        command, error = crd.decrypt_e2e_payload(payload)
+        self.assertIsNone(command)
+        self.assertIn("Kunci E2E", error or "")
+
+    def test_rejects_malformed_payload(self) -> None:
+        for payload in ({}, {"v": 2}, {"v": 1, "iv": "!!", "ct": "", "mac": ""}, "text"):
+            with self.subTest(payload=payload):
+                command, error = crd.decrypt_e2e_payload(payload)
+                self.assertIsNone(command)
+                self.assertIsNotNone(error)
+
+
+class HeaderAuthServerTest(unittest.TestCase):
     def setUp(self) -> None:
         self.temp_dir = tempfile.TemporaryDirectory()
         self.root = pathlib.Path(self.temp_dir.name)
+        self.old = {
+            "STATE_DIR": crd.STATE_DIR,
+            "COMMAND_FILE": crd.COMMAND_FILE,
+            "PROCESSING_FILE": crd.PROCESSING_FILE,
+            "STATUS_FILE": crd.STATUS_FILE,
+            "TOKEN": crd.TOKEN,
+            "E2E_KEY": crd.E2E_KEY,
+            "HEALTH_NONCE": crd.HEALTH_NONCE,
+            "PUBLIC_MODE": crd.PUBLIC_MODE,
+        }
+        crd.STATE_DIR = str(self.root)
+        crd.COMMAND_FILE = str(self.root / "command")
+        crd.PROCESSING_FILE = str(self.root / "command.processing")
+        crd.STATUS_FILE = str(self.root / "status.json")
+        crd.TOKEN = "test-token"
+        crd.E2E_KEY = "ABCD1234EFGH5678"
+        crd.HEALTH_NONCE = "nonce-123"
+        crd.PUBLIC_MODE = False
+        crd._SUBMIT_TIMES.clear()
+        crd._SUBMIT_ACCEPTED = 0
+        self.server = ThreadingHTTPServer(("127.0.0.1", 0), crd.Handler)
+        self.port = self.server.server_address[1]
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+        self.thread.start()
+
+    def tearDown(self) -> None:
+        self.server.shutdown()
+        self.server.server_close()
+        self.thread.join(timeout=2)
+        for name, value in self.old.items():
+            setattr(crd, name, value)
+        self.temp_dir.cleanup()
+
+    def request(self, method: str, path: str, body: bytes | None = None,
+                headers: dict[str, str] | None = None) -> tuple[int, bytes, dict[str, str]]:
+        conn = HTTPConnection("127.0.0.1", self.port, timeout=5)
+        try:
+            conn.request(method, path, body=body, headers=headers or {})
+            response = conn.getresponse()
+            data = response.read()
+            return response.status, data, dict(response.getheaders())
+        finally:
+            conn.close()
+
+    def encrypted_body(self, command: str, key: str = "ABCD1234EFGH5678") -> bytes:
+        payload = E2ECryptoTest._encrypt(self, command, key)
+        return json.dumps(payload).encode()
+
+    def test_page_is_served_without_token_and_uses_fragment(self) -> None:
+        status, body, _ = self.request("GET", "/")
+        text = body.decode()
+        self.assertEqual(status, 200)
+        self.assertIn('var BASE = "/api"', text)
+        self.assertIn("window.location.hash", text)
+        self.assertIn("encryptCommand", text)
+        self.assertNotIn("test-token", text)
+
+    def test_health_requires_header_and_returns_nonce(self) -> None:
+        status, _, _ = self.request("GET", "/api/health")
+        self.assertEqual(status, 404)
+        status, body, _ = self.request("GET", "/api/health", headers={"X-CRD-Token": "test-token"})
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"ok": True, "nonce": "nonce-123"})
+        status, _, _ = self.request("GET", "/api/health", headers={"X-CRD-Token": "wrong"})
+        self.assertEqual(status, 404)
+
+    def test_old_token_path_is_rejected(self) -> None:
+        status, _, _ = self.request("GET", "/test-token/status", headers={"X-CRD-Token": "test-token"})
+        self.assertEqual(status, 404)
+
+    def test_status_includes_tunnels_without_secrets(self) -> None:
+        (self.root / "tunnel-state.json").write_text(json.dumps({
+            "primary": {"name": "localhost.run", "url": "https://abc.app.lhr.life"},
+            "providers": [
+                {"name": "localhost.run", "url": "https://abc.app.lhr.life", "verified": True,
+                 "latency_ms": 42, "priority": 20, "last_error": "internal"},
+                {"name": "pinggy", "url": "https://def.run.pinggy-free.link", "verified": False,
+                 "priority": 30},
+            ],
+        }))
+        status, body, _ = self.request("GET", "/api/status", headers={"X-CRD-Token": "test-token"})
+        data = json.loads(body)
+        self.assertEqual(status, 200)
+        self.assertTrue(data["e2e_required"])
+        self.assertEqual(data["tunnels"], [
+            {"name": "localhost.run", "url": "https://abc.app.lhr.life",
+             "primary": True, "latency_ms": 42},
+        ])
+
+    def test_submit_requires_header_and_encrypted_payload(self) -> None:
+        status, _, _ = self.request(
+            "POST", "/api/submit", body=b'{"v":1}', headers={"Content-Type": "application/json"}
+        )
+        self.assertEqual(status, 404)
+        status, _, _ = self.request(
+            "POST", "/api/submit",
+            body=json.dumps({"v": 1, "iv": "x", "ct": "y", "mac": "z"}).encode(),
+            headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
+        self.assertFalse(pathlib.Path(crd.COMMAND_FILE).exists())
+
+    def test_submit_accepts_encrypted_command(self) -> None:
+        status, body, _ = self.request(
+            "POST", "/api/submit", body=self.encrypted_body(GOOGLE_CMD),
+            headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 202, body)
+        self.assertTrue(json.loads(body)["ok"])
+        self.assertEqual(pathlib.Path(crd.COMMAND_FILE).read_text().strip(), CANONICAL)
+        self.assertEqual(crd.read_status()["state"], "queued")
+        status, body, _ = self.request(
+            "POST", "/api/submit", body=self.encrypted_body(GOOGLE_CMD),
+            headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 409)
+
+    def test_submit_rejects_wrong_e2e_key(self) -> None:
+        status, body, _ = self.request(
+            "POST", "/api/submit", body=self.encrypted_body(GOOGLE_CMD, "ZZZZ1234EFGH5678"),
+            headers={"X-CRD-Token": "test-token", "Content-Type": "application/json"},
+        )
+        self.assertEqual(status, 400)
+        self.assertIn("Kunci E2E", json.loads(body)["error"])
+
+
+class CrdTunnelManagerTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.temp_dir = tempfile.TemporaryDirectory()
+        self.root = pathlib.Path(self.temp_dir.name)
+        self.state_dir = self.root / "state"
+        self.state_dir.mkdir()
         self.bin_dir = self.root / "bin"
         self.bin_dir.mkdir()
         self.helper = SERVER.parent / "lib" / "crd-tunnel.sh"
         self.cloudflared = self.bin_dir / "cloudflared"
         self.cloudflared.write_text(
             """#!/usr/bin/env bash
+if [[ " $* " == *" run "* ]] && [ -n "${TUNNEL_TOKEN:-}" ]; then
+  echo "INF Registered tunnel connection connIndex=0"
+  exec sleep 60
+fi
 if [ "${CLOUDFLARED_MODE:-ok}" = "fail" ]; then
   exit 1
 fi
@@ -203,22 +407,48 @@ if [[ " $* " == *" --protocol http2 "* ]]; then
 else
   echo "https://quic.trycloudflare.com"
 fi
-echo "Registered tunnel connection"
-exec sleep 30
+echo "INF Registered tunnel connection connIndex=0"
+exec sleep 60
 """
         )
         self.cloudflared.chmod(0o755)
-        curl = self.bin_dir / "curl"
-        curl.write_text(
+        self.ssh = self.bin_dir / "ssh"
+        self.ssh.write_text(
             """#!/usr/bin/env bash
-if [ "${MOCK_HEALTH:-fail}" = "success" ]; then
-  echo 200
-else
-  echo 503
-fi
+case " $* " in
+  *" nokey@localhost.run "*)
+    if [ "${FAKE_SSH_LHR_MODE:-ok}" = "fail" ]; then exit 1; fi
+    echo "https://abc123.app.lhr.life tunneled with tls termination"
+    exec sleep 60
+    ;;
+  *" a.pinggy.io "*)
+    if [ "${FAKE_SSH_PINGGY_MODE:-ok}" = "fail" ]; then exit 1; fi
+    if [ -n "${FAKE_SSH_PINGGY_DELAY:-}" ]; then sleep "$FAKE_SSH_PINGGY_DELAY"; fi
+    echo "https://jhikx-44-242.run.pinggy-free.link"
+    exec sleep 60
+    ;;
+esac
+exit 1
 """
         )
-        curl.chmod(0o755)
+        self.ssh.chmod(0o755)
+        self.curl = self.bin_dir / "curl"
+        self.curl.write_text(
+            """#!/usr/bin/env bash
+for arg in "$@"; do
+  case "$arg" in
+    X-CRD-Token:*) token="${arg#X-CRD-Token: }" ;;
+  esac
+done
+if [ "${token:-}" != "${CRD_WEB_TOKEN:-}" ]; then
+  echo "header token salah" >&2
+  exit 22
+fi
+nonce="${MOCK_NONCE:-$CRD_WEB_HEALTH_NONCE}"
+printf '{"ok":true,"nonce":"%s"}\n200 0.012' "$nonce"
+"""
+        )
+        self.curl.chmod(0o755)
 
     def tearDown(self) -> None:
         self.temp_dir.cleanup()
@@ -229,119 +459,94 @@ fi
             {
                 "PATH": f"{self.bin_dir}:{env['PATH']}",
                 "HELPER": str(self.helper),
-                "STATE_DIR": str(self.root),
+                "STATE_DIR": str(self.state_dir),
                 "CLOUDFLARED": str(self.cloudflared),
                 "PORT": "8787",
                 "TOKEN": "test-token",
+                "CRD_WEB_TOKEN": "test-token",
+                "CRD_WEB_HEALTH_NONCE": "test-nonce",
+                "CRD_TUNNEL_TEST_IP": "127.0.0.1",
+                "CRD_TUNNEL_PUBLIC_TIMEOUT": "8",
                 "CRD_TUNNEL_START_TIMEOUT": "3",
-                "CRD_TUNNEL_HEALTH_GRACE": "1",
+                "CRD_TUNNEL_CF_START_TIMEOUT": "3",
+                "CRD_TUNNEL_HTTP_TIMEOUT": "2",
+                "CRD_TUNNEL_PROBE_INITIAL": "0.2",
+                "CRD_TUNNEL_PROBE_INTERVAL": "0.4",
             }
         )
         env.update(extra_env)
         return subprocess.run(
             ["bash", "-c", 'source "$HELPER"; crd_tunnel_init; trap crd_tunnel_cleanup EXIT; ' + body],
-            capture_output=True,
-            text=True,
-            env=env,
-            check=False,
+            capture_output=True, text=True, env=env, check=False, timeout=40,
         )
-
-    def test_registered_tunnel_starts_without_blocking_on_public_dns(self) -> None:
-        probe = self.root / "dns-probe.py"
-        probe.write_text("raise SystemExit(1)\n")
-        result = self.run_helper(
-            'crd_tunnel_start; printf "url=%s healthy=%s\\n" '
-            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"',
-            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("url=https://quic.trycloudflare.com healthy=false", result.stdout)
-
-    def test_http2_tunnel_provides_a_second_url(self) -> None:
-        result = self.run_helper(
-            'crd_tunnel_start && crd_tunnel_start http2 && '
-            'printf "urls=%s\\n" "${CRD_TUNNEL_URLS[*]}"'
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn(
-            "urls=https://quic.trycloudflare.com https://http2.trycloudflare.com",
-            result.stdout,
-        )
-
-    def test_wait_ready_marks_tunnel_healthy_after_dns_and_https(self) -> None:
-        probe = self.root / "dns-probe.py"
-        probe.write_text("print('1.2.3.4')\n")
-        result = self.run_helper(
-            'crd_tunnel_start && crd_tunnel_wait_ready "$(( $(date +%s) + 5 ))"; '
-            'printf "healthy=%s\\n" "${CRD_TUNNEL_HEALTHY[0]}"',
-            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
-            MOCK_HEALTH="success",
-            CRD_TUNNEL_DNS_INTERVAL="1",
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("healthy=true", result.stdout)
-
-    def test_wait_ready_times_out_while_dns_is_not_published(self) -> None:
-        probe = self.root / "dns-probe.py"
-        probe.write_text("raise SystemExit(1)\n")
-        result = self.run_helper(
-            'crd_tunnel_start; rc=0; '
-            'crd_tunnel_wait_ready "$(( $(date +%s) + 2 ))" || rc=$?; '
-            'printf "rc=%s healthy=%s\\n" "$rc" "${CRD_TUNNEL_HEALTHY[0]}"',
-            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
-            CRD_TUNNEL_DNS_INTERVAL="1",
-        )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("rc=1 healthy=false", result.stdout)
 
     def test_ensure_public_prefers_localhost_run_tunnel(self) -> None:
-        ssh = self.bin_dir / "ssh"
-        ssh.write_text(
-            """#!/usr/bin/env bash
-echo "https://abc123.app.lhr.life tunneled with tls termination"
-exec sleep 30
-"""
-        )
-        ssh.chmod(0o755)
         result = self.run_helper(
-            'crd_tunnel_ensure_public "" && printf "url=%s healthy=%s\\n" '
-            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"',
-            MOCK_HEALTH="success",
-            CRD_TUNNEL_LHR_READY_TIMEOUT="5",
-            CRD_TUNNEL_DNS_INTERVAL="1",
+            'crd_tunnel_ensure_public "" && printf "url=%s provider=%s healthy=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_PROVIDERS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"',
+            CRD_TUNNEL_PROVIDERS="localhost.run,pinggy",
+            FAKE_SSH_PINGGY_DELAY="0.8",
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("url=https://abc123.app.lhr.life healthy=true", result.stdout)
-        self.assertIn("localhost.run", result.stdout)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("url=https://abc123.app.lhr.life provider=localhost.run healthy=true", result.stdout)
+
+    def test_ensure_public_falls_back_to_pinggy_when_lhr_fails(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_ensure_public "" && printf "url=%s provider=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_PROVIDERS[0]}"',
+            CRD_TUNNEL_PROVIDERS="localhost.run,pinggy",
+            FAKE_SSH_LHR_MODE="fail",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("url=https://jhikx-44-242.run.pinggy-free.link provider=pinggy", result.stdout)
 
     def test_ensure_public_falls_back_to_cloudflare_when_ssh_fails(self) -> None:
-        ssh = self.bin_dir / "ssh"
-        ssh.write_text("#!/usr/bin/env bash\nexit 1\n")
-        ssh.chmod(0o755)
-        probe = self.root / "dns-probe.py"
-        probe.write_text("raise SystemExit(1)\n")
         result = self.run_helper(
-            'crd_tunnel_ensure_public "" && printf "url=%s\\n" "${CRD_TUNNEL_URLS[0]}"',
-            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
-            CRD_TUNNEL_DNS_TIMEOUT="1",
-            CRD_TUNNEL_DNS_INTERVAL="1",
+            'crd_tunnel_ensure_public "" && printf "url=%s provider=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_PROVIDERS[0]}"',
+            CRD_TUNNEL_PROVIDERS="localhost.run,pinggy,cloudflare",
+            FAKE_SSH_LHR_MODE="fail",
+            FAKE_SSH_PINGGY_MODE="fail",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("url=https://quic.trycloudflare.com provider=cloudflare", result.stdout)
+
+    def test_owned_cloudflare_named_tunnel_and_secret_redaction(self) -> None:
+        result = self.run_helper(
+            'crd_tunnel_ensure_public "" && printf "url=%s provider=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_PROVIDERS[0]}"',
+            CRD_TUNNEL_PROVIDERS="cloudflare-named",
+            CLOUDFLARE_TUNNEL_TOKEN="rahasia-tunnel-token",
+            CLOUDFLARE_TUNNEL_HOSTNAME="crd.example.com",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertIn("url=https://crd.example.com provider=cloudflare-named", result.stdout)
+        combined = result.stdout + result.stderr
+        for log in self.state_dir.rglob("*.log"):
+            combined += log.read_text(errors="replace")
+        self.assertNotIn("rahasia-tunnel-token", combined)
+
+    def test_unverified_nonce_never_announced(self) -> None:
+        result = self.run_helper(
+            'rc=0; crd_tunnel_ensure_public "" || rc=$?; printf "rc=%s urls=%s\\n" '
+            '"$rc" "${CRD_TUNNEL_URLS[*]:-}"',
+            CRD_TUNNEL_PROVIDERS="localhost.run",
+            MOCK_NONCE="wrong-nonce",
+            CRD_TUNNEL_PUBLIC_TIMEOUT="2",
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("url=https://quic.trycloudflare.com", result.stdout)
-        self.assertIn("beralih ke Cloudflare", result.stdout)
+        self.assertIn("rc=1 urls=", result.stdout)
+        self.assertNotIn("READY", result.stdout)
 
-    def test_fails_when_no_tunnel_connection_is_registered(self) -> None:
-        result = self.run_helper("crd_tunnel_start", CLOUDFLARED_MODE="fail")
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("tidak mengonfirmasi koneksi tunnel", result.stdout)
-
-    def test_cleanup_stops_and_reaps_tunnel_processes(self) -> None:
+    def test_cleanup_stops_provider_processes(self) -> None:
         result = self.run_helper(
-            'crd_tunnel_start; pid="${CRD_TUNNEL_PIDS[0]}"; crd_tunnel_cleanup; '
-            'if kill -0 "$pid" 2>/dev/null; then echo "still-alive"; exit 1; fi; '
-            'echo "cleaned"'
+            'crd_tunnel_ensure_public "" || exit 1; '
+            'pid="$(python3 -c \'import json,os;print(next(iter(json.load(open(os.environ["STATE_DIR"]+"/tunnel-pids.json")).values())))\')"; '
+            'crd_tunnel_cleanup; sleep 0.4; '
+            'if kill -0 "$pid" 2>/dev/null; then echo "still-alive"; exit 1; fi; echo "cleaned"',
+            CRD_TUNNEL_PROVIDERS="localhost.run",
         )
-        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertIn("cleaned", result.stdout)
         self.assertNotIn("still-alive", result.stdout)
 

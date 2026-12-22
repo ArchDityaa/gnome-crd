@@ -18,14 +18,14 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 > [!IMPORTANT]
 > **A private repo is still recommended; public repos are allowed with a risk
-> confirmation.** The workflow prints an authorization form URL containing a
-> token to the logs and Job Summary. On a public repo, anyone can read it —
-> someone else could register your desktop to their Google account and
-> **hijack your session**. Therefore:
+> confirmation.** The workflow prints the authorization form URL (token in the
+> `#` fragment) and the E2E key to the logs and Job Summary. On a public repo,
+> anyone can read them — someone else could register your desktop to their
+> Google account and **hijack your session**. Therefore:
 >
 > - **Private repo** → the workflow runs right away (safe).
 > - **Public repo** → runs only after you tick **`confirm_public`** on the
->   *Run workflow* form. The authorization window is shortened 30 → 10
+>   *Run workflow* form. The authorization window is shortened 30 → 15
 >   minutes, the default PIN is rejected, and **you bear all consequences**.
 >
 > **Forks of public repos stay public** and cannot be made private — that is a
@@ -62,27 +62,31 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 
 ## Repo visibility: private recommended, public at your own risk
 
-When the desktop is ready, the workflow exposes a Chrome Remote Desktop
-authorization form through a **localhost.run** SSH tunnel
-(`https://<random>.app.lhr.life`) whose URL is reachable within seconds. If
-localhost.run fails from the runner, it falls back to a **Cloudflare quick
-tunnel** and waits until the hostname is published in Cloudflare's
-authoritative DNS (which can take several minutes since December 2026) and
-passes an HTTPS check before printing the URL. Both are third-party tunnel
-providers. The form URL contains a **random 128-bit token** that acts as a
-temporary credential. Anyone who opens that URL can submit a registration
-command to your desktop.
+When the desktop is ready, the workflow serves the Chrome Remote Desktop
+authorization form through `scripts/lib/tunnel-manager.py`, which runs several
+providers in parallel: **Cloudflare Named Tunnel** and **Tailscale Funnel** (if
+you supply your own secrets), **localhost.run**, **Pinggy**, and **Cloudflare
+quick tunnel**. Every candidate is verified via DNS, HTTPS, and `/api/health`
+with a per-run **nonce** before its URL is announced; the best-priority
+candidate becomes primary and the rest stay warm as automatic failover backups.
+With no extra secrets, the workflow still runs without any third-party account.
 
-The URL is intentionally printed to the **Actions log** and **Job Summary** so
-you can open it. On a public repo, both are readable by anyone — including that
-tokenized URL. Therefore:
+The form uses a **random 128-bit token in the `#` fragment** (never sent to the
+tunnel server) and requires the `X-CRD-Token` header. The `start-host` command
+is **encrypted end-to-end in the browser** (WebCrypto: PBKDF2-SHA256 120,000
+iterations + AES-256-CBC + HMAC-SHA256) with a **16-character E2E key** printed
+alongside the URL; the server rejects a wrong token or key (404/400).
+
+The URL, token, and E2E key are intentionally printed to the **Actions log** and
+**Job Summary** so you can open it. On a public repo, anyone can read them.
+Therefore:
 
 | | **Private repo (recommended)** | **Public repo (with confirmation)** |
 |---|---|---|
 | Actions minutes | counts against quota (free: 2,000 min/month) | **unlimited** (public runners) |
-| Authorization window | ~30 minutes | **~10 minutes** |
+| Authorization window | ~30 minutes | **~15 minutes** |
 | Default PIN `123456` | allowed (not recommended) | **rejected** — `CRD_PIN` secret required |
-| Form URL | only you (and collaborators) | **readable by anyone** |
+| Form URL + E2E key | only you (and collaborators) | **readable by anyone** |
 | Session-hijack risk | low | **real** — at your own risk |
 | Support if hijacked | supported | issues closed (`won't fix`) |
 
@@ -92,11 +96,29 @@ org policy, or you are already using a fork (a fork of a public repo
 [cannot be made private](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)).
 In public mode the workflow demands an explicit confirmation: tick
 **`confirm_public`** on the *Run workflow* form, and automatic mitigations
-kick in (10-minute window, non-default PIN required, submit rate limiting,
+kick in (15-minute window, non-default PIN required, submit rate limiting,
 risk banner on the form).
 
 > Private-repo logs are still sensitive. Do not share logs, artifacts, or the
-> Job Summary containing the form URL. Close the form tab when done.
+> Job Summary containing the form URL and E2E key. Close the form tab when done.
+
+### Bring your own tunnel (optional)
+
+Want a stable URL that does not depend on random public tunnels? Add secrets
+under **Settings → Secrets and variables → Actions**:
+
+- **Cloudflare Named Tunnel:** `CLOUDFLARE_TUNNEL_TOKEN` and
+  `CLOUDFLARE_TUNNEL_HOSTNAME` (e.g. `crd.example.com`). Point the tunnel
+  ingress to `http://localhost:8787`; the workflow downloads `cloudflared` and
+  runs it with that token.
+- **Tailscale Funnel:** `TS_AUTHKEY`. The workflow installs Tailscale when the
+  secret is present, then the manager runs `tailscale up` + `tailscale funnel`
+  to the form port.
+
+Optionally set the repo variable `CRD_TUNNEL_PROVIDERS` to choose/order
+providers, e.g. `owned,tailscale,localhost.run,pinggy,cloudflare` (`owned` is
+an alias for Cloudflare Named). Providers without secrets are skipped, and the
+default remains localhost.run, Pinggy, and Cloudflare quick.
 
 ---
 
@@ -207,7 +229,7 @@ Pick either workflow when you run Actions.
 - A **GitHub** account (free). Public repos get unlimited Actions minutes.
 - A **Google** account (for Chrome Remote Desktop).
 - Chrome/Chromium (to open the Remote Access page).
-- No Cloudflare account — the workflow creates a quick tunnel automatically.
+- No Cloudflare/Tailscale account needed — the default uses localhost.run, Pinggy, and Cloudflare quick. Bring-your-own-tunnel secrets are optional.
 
 No credit card, no server, no self-hosted runner.
 
@@ -262,11 +284,12 @@ After installation finishes (**~20–40 minutes**), the log shows:
 [OK] FORM OTORISASI SIAP
 ```
 
-The form URL also appears in the run's **Job Summary**. The URL is shown only
-after Cloudflare's authoritative DNS answers and the public HTTPS check passes
-(up to ~15 minutes), so it can be opened from your phone or another network. If
-Cloudflare shows **1033/502**, wait ~15 seconds and refresh — the tunnel may
-still be warming up at the Cloudflare edge.
+The primary URL, backup URLs, and **E2E key** also appear in the run's **Job
+Summary**. A URL is announced only after DNS, HTTPS, and the nonce-checked
+`/api/health` pass (up to ~15 minutes), so it can be opened from your phone or
+another network. Copy the **E2E key** (`XXXX-XXXX-XXXX-XXXX`) from the log or
+Summary and enter it in the form before submitting. If the primary path fails,
+the form lists healthy backups and the new primary URL is announced again.
 
 Then:
 
@@ -280,12 +303,12 @@ Then:
    DISPLAY= /opt/google/chrome-remote-desktop/start-host --code="4/0Ab..." --redirect-url="https://remotedesktop.google.com/_/oauthredirect" --name=$(hostname)
    ```
 
-4. Paste that command into the form and submit.
+4. Paste that command into the form, enter the **E2E key**, and submit.
 
-The form shows live status. If registration fails (wrong, expired, or already
+The form shows live status, including healthy tunnel paths. If registration fails (wrong, expired, or already
 used code), get a **NEW code** from the headless page and submit it again in the
 same form — **no workflow re-run needed** while the authorization window is open
-(~30 minutes on a private repo, ~10 minutes on a public repo; on a public repo
+(~30 minutes on a private repo, ~15 minutes on a public repo; on a public repo
 submissions are capped at 3 per run).
 
 The form has been refreshed: responsive two-column layout, a **grayscale
@@ -296,9 +319,9 @@ faster, and <kbd>Ctrl</kbd>/<kbd>Cmd</kbd>+<kbd>Enter</kbd> to submit. Commands
 and OAuth codes are **not** stored in the browser; only the language/theme
 preferences (`crd.lang`, `crd.theme`) are saved in `localStorage`.
 
-> **Do not share the form URL.** It contains a random token and acts as a
-> temporary credential for the duration of the authorization window (~30
-> minutes on a private repo, ~10 minutes on a public repo).
+> **Do not share the form URL or E2E key.** The token sits in the `#` fragment
+> and the E2E key protects the command; both last for the authorization window
+> (~30 minutes on a private repo, ~15 minutes on a public repo).
 
 ### 5. Wait & connect
 
@@ -352,10 +375,11 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 
 > ⚠ **Important Security Notice**
 >
-> The authorization form URL contains a **random 128-bit token** that acts as a
-> temporary credential (~30 minutes on a private repo, ~10 minutes on a public
-> repo). Anyone who opens that URL during the window can submit a registration
-> command. **Do not share the URL**, and close the form tab when done.
+> The authorization form uses a **random 128-bit token** (in the `#` fragment)
+> and a **16-character E2E key**; both act as temporary credentials (~30
+> minutes on a private repo, ~15 minutes on a public repo). Anyone who knows
+> the URL and E2E key during the window can submit a registration command.
+> **Do not share the URL or E2E key**, and close the form tab when done.
 >
 > **A private repo is still recommended.** A public repo is allowed only after
 > a risk confirmation (tick `confirm_public` on the *Run workflow* form); on a
@@ -371,25 +395,27 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   command for ~30 minutes (private repo) or ~15 minutes (public repo) only. If
   it expires, the workflow fails and must be re-run (the `.deb` cache makes
   re-runs faster).
-- **Public tunnels use third-party services (localhost.run / Cloudflare).** The
-  primary localhost.run tunnel gives a random `*.app.lhr.life` URL that works
-  immediately; if it fails, the Cloudflare quick tunnel fallback waits for
-  authoritative DNS and HTTPS before printing the URL (up to ~15 minutes; after
-  that the URL is still shown with a warning). There is no SLA. If the tunnel
-  dies, the workflow restarts it up to 3 times and prints the new, ready URL.
+- **Public tunnels use multiple providers (localhost.run, Pinggy, Cloudflare
+  quick; optional Cloudflare Named/Tailscale).** Every candidate is verified via
+  DNS + HTTPS + nonce-checked `/api/health`; the primary is chosen by priority
+  and fails over to warm backups. Free providers have no SLA. If the manager
+  dies, the workflow restarts it up to 3 times and announces the new verified
+  URL.
 - **Use within GitHub Actions ToS.** GitHub permits Actions for *production,
   testing, deployment, or publication* of software. This repo is intended for
   **experiments and tool testing**; don't use it as general-purpose hosting or
   for crypto mining.
 - **Credential safety:**
-  - The form URL contains a **random 128-bit token**. Anyone who opens that URL
-    during the authorization window can submit a registration command. **Do not
-    share the URL**, and close the form tab when done.
+  - The form uses a **random 128-bit token** in the `#` fragment + the
+    `X-CRD-Token` header, and encrypts the command **E2E** with a 16-character
+    key. Anyone who knows the URL and E2E key during the window can submit a
+    registration command. **Do not share the URL or E2E key**, and close the
+    form tab when done.
   - **Private repo recommended; public repo at your own risk.** On a public
-    repo, logs and the **Job Summary** (including the tokenized URL) are
-    readable by anyone — the session can be hijacked. Public mode forces a
-    confirmation (`confirm_public`), a 10-minute window, a non-default PIN,
-    and capped submissions; the risk can still not be eliminated, and
+    repo, logs and the **Job Summary** (including URL, fragment token, and E2E
+    key) are readable by anyone — the session can be hijacked. Public mode
+    forces a confirmation (`confirm_public`), a 15-minute window, a non-default
+    PIN, and capped submissions; the risk can still not be eliminated, and
     **hijacked sessions are unsupported**.
   - The OAuth code (`--code=...`) is still **single-use**. It is created after
     the desktop is ready, so it won't expire during installation.
@@ -407,8 +433,9 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 |---|---|
 | Workflow missing from the Actions tab | Actions not enabled → **Settings → Actions → General → Allow all actions**. |
 | Workflow stops with "Konfirmasi diperlukan" | Public repo without risk confirmation. Tick **`confirm_public`** on the *Run workflow* form (at your own risk), or use a private copy (**Use this template → Private**). |
-| Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Tunnel tidak bisa dibuat`, re-run the workflow (the `.deb` cache is reused). |
-| Cloudflare 1033/502 or the form page does not load | The tunnel may be warming up at the Cloudflare edge. Wait ~15 seconds and refresh. If no URL is shown in the log yet, the workflow is still waiting for public DNS (look for `Menunggu DNS publik Cloudflare`). |
+| Form URL does not appear | Check the **Authorize & Register Chrome Remote Desktop (Web UI)** step log. If you see `[FAIL] Tunnel publik tidak lolos verifikasi`, re-run the workflow (the `.deb` cache is reused). |
+| Form shows 502/1033 or fails to load | Try the backup URL shown in the log/form (the primary path may be failing over). If no URL is shown yet, the manager is still waiting for DNS + HTTPS + nonce verification. |
+| Form rejects submit: "Kunci E2E salah" | Re-copy the `XXXX-XXXX-XXXX-XXXX` key from the log/Job Summary (not the URL token). It changes every run. |
 | Registration through the form fails | The OAuth code expired or was already used. Get a **fresh** command at <https://remotedesktop.google.com/headless>, then submit it again in the same form. No re-run needed while the authorization window is open. |
 | Submit rejected "Terlalu banyak percobaan"/"Batas percobaan" | You are on a public repo: submissions are rate-limited (10/min) and capped at 3 per run. Wait ~1 minute, or re-run the workflow. |
 | Workflow stops with "Mode publik menuntut CRD_PIN non-default" | A public repo rejects the `123456` PIN. Create the **`CRD_PIN`** secret (min. 6 digits, not 123456) under **Settings → Secrets and variables → Actions**, then re-run. |
@@ -449,7 +476,12 @@ Development guide: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── cinnamon/                # one script per Cinnamon 26 workflow step
 │   ├── wayland/                 # one script per GNOME 26 Wayland workflow step
 │   │   └── lib/logging.sh       # logging helper for every Wayland step
-│   ├── crd-web-auth.py          # auth form server (token + status)
+│   ├── crd-web-auth.py          # auth form server (header token + E2E + status)
+│   ├── lib/
+│   │   ├── crd-tunnel.sh        # bash wrapper for tunnel-manager
+│   │   ├── tunnel-manager.py    # multi-provider orchestration + failover
+│   │   ├── tunnel_verify.py     # DNS + HTTPS + nonce health verification
+│   │   └── dns-probe.py         # Cloudflare DNS probe
 │   └── safe-upgrade.sh          # session-safe upgrade helper
 ├── assets/
 │   ├── gnome24/                 # apt pins, dconf, .desktop, session, extension

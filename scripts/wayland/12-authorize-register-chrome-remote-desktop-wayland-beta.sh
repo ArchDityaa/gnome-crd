@@ -58,11 +58,16 @@ mkdir -p "$STATE_DIR"
 chmod 700 "$STATE_DIR"
 
 CRD_WEB_TOKEN="$(openssl rand -hex 16)"
+CRD_WEB_E2E_KEY="$(python3 -c 'import base64,secrets;print(base64.b32encode(secrets.token_bytes(10)).decode().rstrip("="))')"
 export CRD_WEB_STATE="$STATE_DIR"
 export CRD_WEB_PORT="$PORT"
 export CRD_WEB_TOKEN
+export CRD_WEB_E2E_KEY
+CRD_WEB_HEALTH_NONCE="$(openssl rand -hex 16)"
+export CRD_WEB_HEALTH_NONCE
 export CRD_WEB_PUBLIC="$REPO_PUBLIC"
 TOKEN="$CRD_WEB_TOKEN"
+E2E_KEY_DISPLAY="${CRD_WEB_E2E_KEY:0:4}-${CRD_WEB_E2E_KEY:4:4}-${CRD_WEB_E2E_KEY:8:4}-${CRD_WEB_E2E_KEY:12:4}"
 DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
 
 python3 "$SERVER" set-status waiting \
@@ -90,9 +95,6 @@ fi
 TUNNEL_RESTARTS=0
 crd_tunnel_init
 
-start_tunnel() {
-  crd_tunnel_start "${1:-}"
-}
 
 stop_process() {
   local pid="$1"
@@ -117,49 +119,56 @@ cleanup() {
 trap cleanup EXIT
 
 announce_url() {
-  local index
+  local index role provider latency
   crd_tunnel_prune_dead
   echo ""
   ok "Form otorisasi siap · berlaku ${TIMEOUT_MINUTES} menit"
   if [ "$REPO_PUBLIC" = "true" ]; then
-    warn "MODE PUBLIK: URL tunnel terbaca siapa pun di log/Summary · jangan bagikan"
+    warn "MODE PUBLIK: URL + kunci E2E terbaca siapa pun di log/Summary · jangan bagikan"
     warn "Siapa pun bisa membajak sesi Anda"
   fi
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
-    kv "URL tunnel $((index + 1))" "${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
-    if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
-      warn "DNS publik/HTTPS tunnel belum terverifikasi · coba buka setelah beberapa saat atau jalankan ulang workflow"
-    fi
+    role="cadangan"; [ "${CRD_TUNNEL_PRIMARY:-}" = "${CRD_TUNNEL_URLS[$index]}" ] && role="utama"
+    provider="${CRD_TUNNEL_PROVIDERS[$index]:-tunnel}"
+    latency="-"; [ -n "${CRD_TUNNEL_LATENCY[$index]:-}" ] && latency="${CRD_TUNNEL_LATENCY[$index]}"
+    kv "URL $role ($provider, ${latency} ms)" "${CRD_TUNNEL_URLS[$index]}/#${TOKEN}"
   done
+  kv "Kunci E2E" "${E2E_KEY_DISPLAY}"
   echo ""
-  echo "    1. Buka URL di atas (tunggu jika muncul 1033/502; URL sudah dicek DNS publiknya)."
-  echo "    2. Buka https://remotedesktop.google.com/headless -> Begin -> Next -> Authorize."
-  echo "    3. Salin perintah \"Debian Linux\", tempel di form, lalu submit."
+  echo "    1. Buka URL di atas (token ada setelah #; tidak dikirim ke tunnel)."
+  echo "    2. Salin Kunci E2E dari log ini; masukkan ke form sebelum submit."
+  echo "    3. Buka https://remotedesktop.google.com/headless -> Begin -> Next -> Authorize."
+  echo "    4. Salin perintah \"Debian Linux\", tempel di form, masukkan kunci E2E, lalu submit."
   echo ""
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
-    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/ lalu tempel perintah Chrome Remote Desktop."
+    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/#${TOKEN} (kunci E2E: ${E2E_KEY_DISPLAY}) lalu tempel perintah Chrome Remote Desktop."
   done
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ "$REPO_PUBLIC" = "true" ]; then
       {
         echo "> [!CAUTION]"
-        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL di bawah terbaca"
-        echo "> siapa pun di log/Job Summary publik. Orang lain bisa membajak"
-        echo "> sesi Anda. Jangan bagikan URL; tutup tab form setelah selesai."
+        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL dan kunci E2E di bawah"
+        echo "> terbaca siapa pun di log/Job Summary publik. Orang lain bisa membajak"
+        echo "> sesi Anda. Jangan bagikan URL/kunci; tutup tab form setelah selesai."
         echo ""
       } >> "$GITHUB_STEP_SUMMARY"
     fi
     {
       echo "## 🔐 Otorisasi Chrome Remote Desktop"
       echo ""
-      echo "Desktop sudah siap. Buka URL berikut, lalu tempel perintah dari"
-      echo "<https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
+      echo "Desktop sudah siap. Buka URL berikut, masukkan kunci E2E di form, lalu"
+      echo "tempel perintah dari <https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
       echo ""
       for index in "${!CRD_TUNNEL_URLS[@]}"; do
-        echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
+        role="cadangan"; [ "${CRD_TUNNEL_PRIMARY:-}" = "${CRD_TUNNEL_URLS[$index]}" ] && role="utama"
+        provider="${CRD_TUNNEL_PROVIDERS[$index]:-tunnel}"
+        latency="-"; [ -n "${CRD_TUNNEL_LATENCY[$index]:-}" ] && latency="${CRD_TUNNEL_LATENCY[$index]}"
+        echo "- **URL $role ($provider, ${latency} ms):** <${CRD_TUNNEL_URLS[$index]}/#${TOKEN}>"
       done
       echo ""
-      echo "_URL ditampilkan setelah DNS publik Cloudflare menjawab. Jika muncul ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain (resolver mungkin menyimpan cache NXDOMAIN)._"
+      echo "**Kunci enkripsi E2E:** \`${E2E_KEY_DISPLAY}\` — masukkan di form sebelum submit."
+      echo ""
+      echo "_Token ada di fragmen # URL (tidak dikirim ke tunnel) dan perintah dienkripsi E2E di browser._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -200,6 +209,8 @@ register_command() {
 }
 
 RESULT=""
+ANNOUNCED_SIG=""
+ANNOUNCED_PRIMARY=""
 
 if ! crd_tunnel_ensure_public ""; then
   fail "Tunnel publik tidak dapat dibuat"
@@ -207,14 +218,16 @@ if ! crd_tunnel_ensure_public ""; then
 
   python3 "$SERVER" set-status failed \
     "Tunnel publik gagal dibuat. Jalankan ulang workflow." \
-    --error "localhost.run dan cloudflared tidak menghasilkan URL publik" || true
-  fail "Tunnel tidak dapat dibuat"
+    --error "Semua provider tunnel gagal dibuat/diverifikasi publik" || true
+  fail "Tunnel publik tidak lolos verifikasi"
   exit 1
 else
   DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
   python3 "$SERVER" set-status waiting \
     "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
   announce_url
+  ANNOUNCED_SIG="$(crd_tunnel_signature)"
+  ANNOUNCED_PRIMARY="$(crd_tunnel_primary_url)"
   info "Menunggu perintah dari form (maks. ${TIMEOUT_MINUTES} menit)"
 
   while [ "$(date +%s)" -lt "$DEADLINE" ]; do
@@ -241,14 +254,34 @@ else
       fi
     fi
 
-    # Restart tunnel bila cloudflared mati (URL publik akan berubah).
+    CURRENT_SIG="$(crd_tunnel_signature)"
+    CURRENT_PRIMARY="$(crd_tunnel_primary_url)"
+    if [ -n "$CURRENT_PRIMARY" ] && [ "$CURRENT_PRIMARY" != "$ANNOUNCED_PRIMARY" ]; then
+      if crd_tunnel_load; then
+        DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+        python3 "$SERVER" set-status waiting \
+          "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
+        ANNOUNCED_PRIMARY="$CURRENT_PRIMARY"
+        ANNOUNCED_SIG="$(crd_tunnel_signature)"
+        echo -e "${C_YELLOW}[WARN] Jalur utama tunnel berubah; URL baru diumumkan.${C_NC}"
+        announce_url
+      fi
+    elif [ -n "$CURRENT_SIG" ] && [ "$CURRENT_SIG" != "$ANNOUNCED_SIG" ]; then
+      if crd_tunnel_load; then
+        ANNOUNCED_SIG="$(crd_tunnel_signature)"
+        echo "  [INFO] Jalur tunnel publik diperbarui."
+        announce_url
+      fi
+    fi
+
+    # Restart tunnel manager bila mati (URL publik akan berubah).
     if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       warn "Tunnel berhenti · restart ${TUNNEL_RESTARTS}/3"
       if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! crd_tunnel_ensure_public ""; then
         python3 "$SERVER" set-status failed \
           "Tunnel bermasalah. Jalankan ulang workflow." \
-          --error "cloudflared berhenti berulang kali" || true
+          --error "manager tunnel berhenti berulang kali" || true
         fail "Tunnel tidak dapat dipertahankan"
         exit 1
       fi
@@ -256,6 +289,8 @@ else
       python3 "$SERVER" set-status waiting \
         "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
       announce_url
+      ANNOUNCED_SIG="$(crd_tunnel_signature)"
+      ANNOUNCED_PRIMARY="$(crd_tunnel_primary_url)"
     fi
 
     sleep 2

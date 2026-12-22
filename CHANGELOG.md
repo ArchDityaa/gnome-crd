@@ -5,6 +5,41 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- **Form otorisasi CRD: token pindah ke fragmen URL, enkripsi E2E di browser,
+  dan tunneling multi-provider dengan failover otomatis.**
+  - `scripts/lib/tunnel-manager.py` menjalankan provider secara paralel:
+    Cloudflare Named Tunnel (secret `CLOUDFLARE_TUNNEL_TOKEN` +
+    `CLOUDFLARE_TUNNEL_HOSTNAME`), Tailscale Funnel (secret `TS_AUTHKEY`),
+    localhost.run, Pinggy, dan Cloudflare quick. Prioritas, failover ke
+    cadangan hangat, restart dengan backoff, cleanup process-group, dan
+    redaksi token di log.
+  - `scripts/lib/tunnel_verify.py` memverifikasi kandidat lewat DNS (nameserver
+    otoritatif Cloudflare untuk `trycloudflare.com`), HTTPS (`curl --resolve`),
+    dan `/api/health` dengan nonce per-run; halaman perantara provider tidak
+    dianggap sehat. URL baru diumumkan setelah lolos verifikasi.
+  - `scripts/lib/crd-tunnel.sh` menjadi wrapper manager (`wait-ready`,
+    `primary-url`, `tunnel-signature`, `cleanup`) dan tetap mengisi array
+    tunnel untuk ketiga skrip authorize. Variable `CRD_TUNNEL_PROVIDERS`
+    memilih/mengurutkan provider (alias `owned` = Cloudflare Named).
+  - `scripts/crd-web-auth.py`: token 128-bit hanya di fragmen `#` dan wajib
+    header `X-CRD-Token` untuk `/api/health`, `/api/status`, `/api/submit`
+    (path `/<token>/...` dan akses tanpa header 404); halaman `/` tidak lagi
+    memuat token. Perintah dienkripsi WebCrypto (PBKDF2-SHA256 120.000 iterasi,
+    AES-256-CBC, HMAC-SHA256) dengan kunci E2E 16 karakter; server menolak
+    payload tanpa kunci benar (400). UI menampilkan daftar tunnel sehat
+    (utama/cadangan) dan input kunci E2E.
+  - Skrip Cinnamon, GNOME 24, dan Wayland membuat kunci E2E + nonce per-run,
+    mengumumkan `https://<tunnel>/#TOKEN` beserta kunci E2E, memantau perubahan
+    `tunnel-signature`/`primary-url` untuk announce ulang/failover, dan
+    melakukan cleanup manager.
+  - Workflow ketiga varian meneruskan secret tunnel opsional + variable
+    `CRD_TUNNEL_PROVIDERS`, dan memasang Tailscale bila `TS_AUTHKEY` diisi.
+  - Test baru untuk crypto E2E, handler header/health/status/submit,
+    verifikasi DNS/HTTPS/nonce, pemilihan provider, failover, redaksi rahasia,
+    serta cleanup process-group.
+
 ### Fixed
 
 - **Tunnel form otorisasi kini memakai localhost.run lebih dulu, dengan

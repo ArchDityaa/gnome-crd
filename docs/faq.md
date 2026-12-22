@@ -6,7 +6,7 @@ Ya. Yang Anda pakai adalah VM GitHub selama maksimal **6 jam per run**.
 Biayanya bergantung visibilitas repo:
 
 - **Repo publik** → runner publik **tidak memakai kuota menit** — gratis dan
-  tidak terbatas. Namun URL form otorisasi bertoken tampil di log/Job Summary
+  tidak terbatas. Namun URL form otorisasi (token di fragmen `#`) dan kunci E2E tampil di log/Job Summary
   publik: workflow menuntut konfirmasi **`confirm_public`** saat *Run
   workflow*, menerapkan mitigasi (window 15 menit, PIN non-default wajib,
   submit dibatasi), dan **risiko pembajakan sesi Anda tanggung sendiri**.
@@ -140,46 +140,54 @@ mendaftarkan kode baru tanpa re-run.
 
 Re-run baru diperlukan kalau:
 - window otorisasi habis,
-- tunnel Cloudflare gagal dibuat,
+- semua provider tunnel gagal dibuat/diverifikasi,
 - atau workflow sudah berhenti.
 
-## Apa itu form web dan tunnel localhost.run / Cloudflare?
+## Apa itu form web dan tunnel multi-provider?
 
 Form web adalah halaman kecil yang dijalankan workflow di dalam runner
-(`127.0.0.1`) dan diekspos lewat tunnel SSH **localhost.run**. Fungsinya supaya
-Anda bisa mengirim perintah CRD dari HP/jaringan lain setelah desktop siap.
+(`127.0.0.1`) dan diekspos lewat `scripts/lib/tunnel-manager.py`. Manager
+menyalakan beberapa provider secara paralel:
 
-**Tidak perlu akun.** Tunnel utama localhost.run membuat URL acak
-`https://....app.lhr.life` lewat SSH dan langsung bisa dibuka dalam hitungan
-detik. Jika localhost.run gagal dari runner, workflow beralih ke **Cloudflare
-quick tunnel** (`https://....trycloudflare.com`). Sejak Desember 2026 record DNS
-quick tunnel Cloudflare bisa telat terbit beberapa menit; untuk fallback itu
-workflow menunggu nameserver otoritatif Cloudflare
-(`kevin`/`marjory.ns.cloudflare.com`) menjawab, lalu memeriksa HTTPS lewat IP
-tersebut, sebelum menampilkan URL — dan sengaja tidak bertanya ke resolver
-sistem agar NXDOMAIN dini tidak ter-cache. Keduanya layanan pihak ketiga tanpa
-SLA, dan URL bisa berubah kalau tunnel restart.
+- **Cloudflare Named Tunnel** (prioritas 1, opsional) bila secret
+  `CLOUDFLARE_TUNNEL_TOKEN` + `CLOUDFLARE_TUNNEL_HOSTNAME` diisi;
+- **Tailscale Funnel** (prioritas 2, opsional) bila secret `TS_AUTHKEY` diisi;
+- **localhost.run** (`https://<acak>.app.lhr.life`);
+- **Pinggy** (`https://<acak>.run.pinggy-free.link`);
+- **Cloudflare quick tunnel** (`https://<acak>.trycloudflare.com`).
+
+Setiap kandidat diverifikasi dari luar lewat DNS + HTTPS + `/api/health`
+dengan **nonce per-run** sebelum URL boleh diumumkan, sehingga halaman
+perantara provider atau DNS yang belum terbit tidak lolos. Kandidat dengan
+prioritas terbaik menjadi jalur utama; sisanya tetap hangat sebagai cadangan
+dan failover otomatis bila jalur utama gagal. Provider gratis tidak punya SLA.
+Variable repo `CRD_TUNNEL_PROVIDERS` dapat memilih/mengurutkan provider, mis.
+`owned,tailscale,localhost.run,pinggy,cloudflare`.
 
 ## Apakah form web aman? Siapa yang bisa submit?
 
-URL form mengandung **token acak 128-bit**. Tanpa token, server mengembalikan
-404. Server hanya mendengarkan di `127.0.0.1`; satu-satunya jalan masuk adalah
-tunnel pihak ketiga. Perintah yang masuk juga divalidasi ketat (harus
-`start-host`, tidak boleh mengandung metakarakter shell). Validasi yang sama
-dijalankan di browser sebagai peringatan awal, tetapi server tetap menjadi
-penentu akhir. Perintah dan kode OAuth tidak disimpan di `localStorage`; hanya
-preferensi bahasa/tema yang disimpan.
+URL form memakai **token acak 128-bit di fragmen `#`** (tidak dikirim ke server
+tunnel) yang wajib dikirim sebagai header `X-CRD-Token`; tanpa token yang benar
+server mengembalikan 404. Perintah `start-host` dienkripsi **E2E di browser**
+(WebCrypto PBKDF2-SHA256 120.000 iterasi + AES-256-CBC + HMAC-SHA256) dengan
+**kunci E2E 16 karakter** (`XXXX-XXXX-XXXX-XXXX`) yang tampil di log/Job
+Summary; server menolak kunci yang salah dengan 400. Server hanya mendengarkan
+di `127.0.0.1`; satu-satunya jalan masuk adalah tunnel. Perintah yang masuk
+juga divalidasi ketat (harus `start-host`, tidak boleh mengandung metakarakter
+shell). Validasi yang sama dijalankan di browser sebagai peringatan awal,
+tetapi server tetap menjadi penentu akhir. Perintah dan kode OAuth tidak
+disimpan di `localStorage`; hanya preferensi bahasa/tema yang disimpan.
 
-Tetap ada risiko: **siapa pun yang melihat URL itu selama window otorisasi bisa
-mengirim perintah**. Di repo **publik**, URL terlihat di log dan Job Summary
-publik selama run. Karena itu:
+Tetap ada risiko: **siapa pun yang mengetahui URL dan kunci E2E selama window
+otorisasi bisa mengirim perintah**. Di repo **publik**, URL dan kunci E2E
+terlihat di log dan Job Summary publik selama run. Karena itu:
 
-- **repo private tetap disarankan** — URL hanya terlihat oleh Anda;
+- **repo private tetap disarankan** — URL dan kunci E2E hanya terlihat oleh Anda;
 - di repo publik, workflow **mewajibkan konfirmasi** `confirm_public`,
   memangkas window jadi ±15 menit, **menolak PIN default**, membatasi submit
   (10/menit, maks 3 per run), dan menampilkan banner risiko di halaman form —
   tapi risikonya tidak bisa dihilangkan dan **Anda yang menanggung**;
-- jangan bagikan URL form,
+- jangan bagikan URL form maupun kunci E2E,
 - tutup tab setelah selesai.
 
 Fork dari repo publik tetap publik dan tidak bisa dijadikan private — untuk
@@ -192,9 +200,9 @@ Akses CRD tetap memerlukan login akun Google Anda **dan** PIN.
 
 Tidak tanpa akses ke akun Google yang dipakai untuk registrasi **dan** PIN.
 Namun, kalau seseorang sempat memakai URL form untuk mendaftarkan device ke akun
-Google **miliknya**, device itu menjadi miliknya. Karena itu URL form harus
-dirahasiakan selama window otorisasi — dan di repo publik (URL terbaca siapa
-pun) risiko ini **nyata dan ditanggung sendiri**.
+Google **miliknya**, device itu menjadi miliknya. Karena itu URL form dan kunci E2E harus
+dirahasiakan selama window otorisasi — dan di repo publik (keduanya terbaca
+siapa pun) risiko ini **nyata dan ditanggung sendiri**.
 
 ## Bisakah menjalankan lebih dari satu sesi sekaligus?
 
