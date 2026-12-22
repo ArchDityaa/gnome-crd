@@ -28,9 +28,9 @@ name: GNOME 24.04
 #       Di repo PUBLIK: CRD_PIN non-default WAJIB.
 #    3. Tab Actions -> workflow ini -> Run workflow. Repo publik: centang
 #       input "confirm_public" terlebih dahulu.
-#    4. Tunggu ~20-40 menit. Setelah desktop siap, workflow menampilkan
-#       URL form otorisasi (Cloudflare quick tunnel) di log + Job Summary.
-#    5. Buka URL itu, lalu di tab lain buka
+#    4. Tunggu ~20-40 menit. Setelah desktop siap, workflow menampilkan satu
+#       atau dua URL form otorisasi (Cloudflare QUIC/HTTP2) di log + Summary.
+#    5. Coba URL pertama; bila gagal, coba URL lainnya. Lalu buka
 #       https://remotedesktop.google.com/headless -> Begin -> Next ->
 #       Authorize, copy SELURUH perintah "Debian Linux", paste ke form,
 #       lalu submit. Kode dibuat SETELAH desktop siap, jadi tidak kedaluwarsa.
@@ -309,8 +309,9 @@ jobs:
       # sudah kedaluwarsa saat dipakai.
       #
       # Solusi: setelah desktop siap, step ini menjalankan form web lokal dan
-      # mengeksposnya lewat Cloudflare quick tunnel (tanpa akun). User baru
-      # membuat kode SETELAH URL muncul, lalu submit dari jaringan mana pun.
+      # mengeksposnya lewat Cloudflare quick tunnel (tanpa akun), mencoba
+      # QUIC dan HTTP/2 agar tersedia URL alternatif. User baru membuat kode
+      # SETELAH URL muncul, lalu submit dari jaringan mana pun.
       # Kalau registrasi gagal, user bisa submit kode baru tanpa re-run.
       #
       # Keamanan: URL memakai token acak 128-bit; form hanya menerima perintah

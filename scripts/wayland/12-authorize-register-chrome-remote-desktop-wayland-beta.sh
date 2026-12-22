@@ -7,6 +7,8 @@ REPO_ROOT="$(cd -- "$SCRIPT_DIR/../.." && pwd)"
 
 # shellcheck source=lib/logging.sh
 source "$SCRIPT_DIR/lib/logging.sh"
+# shellcheck source=../lib/crd-tunnel.sh
+source "$REPO_ROOT/scripts/lib/crd-tunnel.sh"
 step "10/11" "Authorize & register Chrome Remote Desktop"
 
 STATE_DIR=/tmp/crd-web-auth
@@ -85,33 +87,11 @@ if [ ! -x "$CLOUDFLARED" ]; then
   chmod +x "$CLOUDFLARED"
 fi
 
-TUNNEL_LOG="$STATE_DIR/tunnel.log"
-TUNNEL_PID=""
-PUBLIC_URL=""
 TUNNEL_RESTARTS=0
+crd_tunnel_init
 
 start_tunnel() {
-  local proto="${1:-}"
-  : > "$TUNNEL_LOG"
-  if [ -n "$proto" ]; then
-    nohup "$CLOUDFLARED" tunnel --no-autoupdate --protocol "$proto" \
-      --url "http://127.0.0.1:$PORT" >> "$TUNNEL_LOG" 2>&1 &
-  else
-    nohup "$CLOUDFLARED" tunnel --no-autoupdate \
-      --url "http://127.0.0.1:$PORT" >> "$TUNNEL_LOG" 2>&1 &
-  fi
-  TUNNEL_PID=$!
-  PUBLIC_URL=""
-  local _i
-  for _i in {1..30}; do
-    PUBLIC_URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n1 || true)"
-    if [ -n "$PUBLIC_URL" ]; then
-      return 0
-    fi
-    kill -0 "$TUNNEL_PID" 2>/dev/null || return 1
-    sleep 1
-  done
-  return 1
+  crd_tunnel_start "${1:-}"
 }
 
 stop_process() {
@@ -127,7 +107,7 @@ stop_process() {
 }
 
 cleanup_tunnel() {
-  stop_process "$TUNNEL_PID"
+  crd_tunnel_cleanup
 }
 
 cleanup() {
@@ -137,20 +117,28 @@ cleanup() {
 trap cleanup EXIT
 
 announce_url() {
-  local url="$1"
+  local index
+  crd_tunnel_prune_dead
   echo ""
   ok "Form otorisasi siap · berlaku ${TIMEOUT_MINUTES} menit"
   if [ "$REPO_PUBLIC" = "true" ]; then
-    warn "MODE PUBLIK: URL ini terbaca siapa pun di log/Summary · jangan bagikan"
+    warn "MODE PUBLIK: URL tunnel terbaca siapa pun di log/Summary · jangan bagikan"
     warn "Siapa pun bisa membajak sesi Anda"
   fi
-  kv "URL" "${url}/${TOKEN}/"
+  for index in "${!CRD_TUNNEL_URLS[@]}"; do
+    kv "URL tunnel $((index + 1))" "${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
+    if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
+      warn "Pemeriksaan HTTPS belum berhasil · coba URL ini jika URL lain gagal"
+    fi
+  done
   echo ""
   echo "    1. Buka URL di atas (error Cloudflare? tunggu ~15 detik lalu refresh)."
   echo "    2. Buka https://remotedesktop.google.com/headless -> Begin -> Next -> Authorize."
   echo "    3. Salin perintah \"Debian Linux\", tempel di form, lalu submit."
   echo ""
-  echo "::notice title=CRD Authorization::Buka ${url}/${TOKEN}/ lalu tempel perintah Chrome Remote Desktop."
+  for index in "${!CRD_TUNNEL_URLS[@]}"; do
+    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/ lalu tempel perintah Chrome Remote Desktop."
+  done
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ "$REPO_PUBLIC" = "true" ]; then
       {
@@ -167,9 +155,11 @@ announce_url() {
       echo "Desktop sudah siap. Buka URL berikut, lalu tempel perintah dari"
       echo "<https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
       echo ""
-      echo "**<${url}/${TOKEN}/>**"
+      for index in "${!CRD_TUNNEL_URLS[@]}"; do
+        echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
+      done
       echo ""
-      echo "_Jika muncul error Cloudflare (1033/502), tunggu ~15 detik lalu refresh._"
+      echo "_Jika muncul error Cloudflare (1033/502), tunggu ~15 detik lalu refresh atau coba URL tunnel lainnya._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -213,13 +203,14 @@ RESULT=""
 
 if ! start_tunnel; then
   warn "Tunnel QUIC gagal · mencoba http2"
-  cleanup_tunnel
-  start_tunnel http2 || true
+fi
+if ! start_tunnel http2; then
+  warn "Tunnel http2 alternatif gagal dibuat"
 fi
 
-if [ -z "$PUBLIC_URL" ]; then
+if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
   fail "Cloudflare quick tunnel tidak dapat dibuat"
-  tail -n 40 "$TUNNEL_LOG" || true
+  crd_tunnel_print_logs
 
   python3 "$SERVER" set-status failed \
     "Tunnel gagal dibuat. Jalankan ulang workflow." \
@@ -227,7 +218,7 @@ if [ -z "$PUBLIC_URL" ]; then
   fail "Tunnel tidak dapat dibuat"
   exit 1
 else
-  announce_url "$PUBLIC_URL"
+  announce_url
   info "Menunggu perintah dari form (maks. ${TIMEOUT_MINUTES} menit)"
 
   while [ "$(date +%s)" -lt "$DEADLINE" ]; do
@@ -255,7 +246,7 @@ else
     fi
 
     # Restart tunnel bila cloudflared mati (URL publik akan berubah).
-    if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+    if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       warn "Tunnel berhenti · restart ${TUNNEL_RESTARTS}/3"
       if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! start_tunnel; then
@@ -265,7 +256,7 @@ else
         fail "Tunnel tidak dapat dipertahankan"
         exit 1
       fi
-      announce_url "$PUBLIC_URL"
+      announce_url
     fi
 
     sleep 2
