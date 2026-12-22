@@ -128,7 +128,7 @@ jobs:
       # dan tidak berfungsi sesuai niat (lihat action.yml resmi: "save-always
       # does not work as intended and will be removed in a future release").
       # Padahal save-always justru penting di sini: cache .deb harus tetap
-      # tersimpan walau STEP 17 (register CRD) gagal, supaya re-run berikutnya
+      # tersimpan walau authorize/register CRD gagal, supaya re-run berikutnya
       # tidak mengunduh ulang ~GB. Solusi resmi: pisah restore + save, dan
       # save pakai `if: always()` (lihat step "Save apt package cache").
       - name: Restore apt package cache (re-run cepat, tak unduh ulang ~GB)
@@ -172,31 +172,19 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/05-install-vs-code.sh"
 
       # ============================================================
-      # INSTALL OPENCODE CLI
-      # ============================================================
-      - name: Install OpenCode CLI
-        run: bash "$GITHUB_WORKSPACE/scripts/gnome24/06-install-opencode-cli.sh"
-
-      # ============================================================
-      # INSTALL OPENCODE DESKTOP
-      # ============================================================
-      - name: Install OpenCode Desktop
-        run: bash "$GITHUB_WORKSPACE/scripts/gnome24/07-install-opencode-desktop.sh"
-
-      # ============================================================
       # INSTALL CHROME REMOTE DESKTOP
       # ============================================================
       - name: Install Chrome Remote Desktop
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/08-install-chrome-remote-desktop.sh"
 
       # Simpan arsip .deb ke cache GitHub SEKARANG (sebelum register) —
-      # kalau STEP 16 gagal & user re-run, install tidak perlu unduh ulang.
+      # kalau authorize gagal & user re-run, install tidak perlu unduh ulang.
       - name: Sync apt cache for GitHub save
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/09-sync-apt-cache-for-github-save.sh"
 
       # Simpan cache SEKARANG, saat .deb berukuran besar (GNOME, Chrome,
-      # VS Code, OpenCode, Chrome Remote Desktop) sudah ada di
-      # /var/cache/apt/archives. Diletakkan SEBELUM STEP 17 sengaja:
+      # VS Code, Chrome Remote Desktop) sudah ada di
+      # /var/cache/apt/archives. Diletakkan SEBELUM authorize sengaja:
       # `if: always()` tetap menyimpan cache walau step sebelumnya gagal,
       # dan karena tidak ada di akhir job, cache tidak ikut hilang bila job
       # kena timeout 6 jam saat Keep Alive.
@@ -309,8 +297,8 @@ jobs:
       # AUTHORIZE VIA WEB + REGISTER CHROME REMOTE DESKTOP
       #
       # Kenapa: kode OAuth `--code=...` dari halaman headless Google hanya
-      # sekali pakai dan cepat kadaluarsa. Instalasi desktop di STEP 01-16
-      # butuh 20-40 menit, jadi kode yang diminta di awal (workflow_dispatch)
+      # sekali pakai dan cepat kadaluarsa. Instalasi desktop di step-step
+      # sebelumnya butuh 20-40 menit, jadi kode yang diminta di awal (workflow_dispatch)
       # sudah kedaluwarsa saat dipakai.
       #
       # Solusi: setelah desktop siap, tunnel-manager menjalankan provider

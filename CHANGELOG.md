@@ -69,6 +69,11 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Instalasi OpenCode CLI dan Desktop dihapus dari semua varian.** Workflow
+  GNOME 24.04, Cinnamon 26, dan GNOME 26 Wayland BETA tidak lagi mengunduh atau
+  memasang OpenCode, tidak membuat shortcut desktopnya, dan tidak
+  memverifikasi atau menampilkannya di ringkasan. User bebas memasang agent
+  coding pilihannya sendiri.
 - **Workflow Cinnamon beralih ke runner `ubuntu-26.04`.** Paket Chrome Remote
   Desktop terbaru kini mensyaratkan `libxtst6 >= 2:1.2.5`, sedangkan Ubuntu
   24.04 menyediakan `2:1.2.3`; 26.04 menyediakan dependensi yang diminta.

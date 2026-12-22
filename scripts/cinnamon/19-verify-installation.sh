@@ -109,17 +109,6 @@ echo "::group::[CHECK] VS Code"
 code --version || true
 echo "::endgroup::"
 
-echo "::group::[CHECK] OpenCode CLI"
-opencode --version || true
-which opencode || true
-echo "::endgroup::"
-
-echo "::group::[CHECK] OpenCode Desktop"
-dpkg -l | grep -i opencode || true
-ls /usr/share/applications/*opencode* || true
-ls /home/runner/Desktop/*pencode*.desktop || true
-echo "::endgroup::"
-
 echo "::group::[CHECK] Chrome Remote Desktop service"
 systemctl status \
   chrome-remote-desktop@runner.service \

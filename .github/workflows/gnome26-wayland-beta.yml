@@ -173,7 +173,7 @@ jobs:
       # ------------------------------------------------------------------
       # 02 · DESKTOP + APLIKASI (SATU TRANSAKSI APT)
       # GNOME, Chrome, VS Code, dan CRD dipasang dalam satu transaksi.
-      # Selama itu, .deb OpenCode Desktop dan cloudflared diunduh di background.
+      # Selama itu, cloudflared diunduh di background.
       # ------------------------------------------------------------------
       - name: Install Desktop & Applications
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/03-install-desktop-applications.sh"
@@ -185,12 +185,6 @@ jobs:
         env:
           RUNNER_PASSWORD: ${{ secrets.RUNNER_PASSWORD }}
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/04-setup-remote-user.sh"
-
-      # ------------------------------------------------------------------
-      # 04 · OPENCODE (CLI + DESKTOP)
-      # ------------------------------------------------------------------
-      - name: Install OpenCode
-        run: bash "$GITHUB_WORKSPACE/scripts/wayland/05-install-opencode.sh"
 
       # Salin arsip .deb sebelum registrasi; bila step registrasi gagal,
       # re-run tidak perlu mengunduh ulang.
@@ -210,7 +204,7 @@ jobs:
 
 
       # ------------------------------------------------------------------
-      # 05 · GNOME WAYLAND SESSION (BETA)
+      # 04 · GNOME WAYLAND SESSION (BETA)
       # Ubuntu 26.04 / GNOME 50 hanya mendukung Wayland, sedangkan CRD stabil
       # masih X11. Beta ini memakai mode Wayland eksperimental CRD + GNOME
       # Shell headless dengan virtual monitor (tanpa Xorg/Xvfb).
@@ -219,7 +213,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/07-configure-gnome-wayland-session-beta.sh"
 
       # ------------------------------------------------------------------
-      # 06 · SCREENSAVER / LOCK / TAMPILAN
+      # 05 · SCREENSAVER / LOCK / TAMPILAN
       # Mencegah GNOME mengunci/mematikan layar yang memutus sesi CRD, dan
       # menetapkan tampilan default Ubuntu (dark mode).
       # ------------------------------------------------------------------
@@ -227,7 +221,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/08-disable-screensaver-and-lock.sh"
 
       # ------------------------------------------------------------------
-      # 07 · ANIMASI PADA SOFTWARE RENDERING
+      # 06 · ANIMASI PADA SOFTWARE RENDERING
       #
       # Sesi headless tanpa GPU membuat Mutter melaporkan rendering non-
       # hardware, sehingga GNOME Shell memanggil St.Settings.inhibit_animations()
@@ -239,14 +233,14 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/09-enable-gnome-shell-animations-software-rendering-fix.sh"
 
       # ------------------------------------------------------------------
-      # 08 · SAFE-UPGRADE HELPER
+      # 07 · SAFE-UPGRADE HELPER
       # Pengganti `sudo apt upgrade` yang memutus sesi CRD.
       # ------------------------------------------------------------------
       - name: Install Safe Upgrade Helper
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/10-install-safe-upgrade-helper.sh"
 
       # ------------------------------------------------------------------
-      # 09 · CRD PIN
+      # 08 · CRD PIN
       # Default 123456; ubah lewat GitHub Actions secret CRD_PIN.
       # ------------------------------------------------------------------
       - name: Configure CRD PIN
@@ -255,7 +249,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/11-configure-crd-pin.sh"
 
       # ------------------------------------------------------------------
-      # 10 · OTORISASI + REGISTRASI CRD
+      # 09 · OTORISASI + REGISTRASI CRD
       #
       # Kode OAuth `--code=...` bersifat sekali pakai dan cepat kedaluwarsa,
       # sedangkan instalasi desktop memakan 20-40 menit. Karena itu setelah
@@ -293,7 +287,7 @@ jobs:
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/12-authorize-register-chrome-remote-desktop-wayland-beta.sh"
 
       # ------------------------------------------------------------------
-      # 11 · VERIFY
+      # 10 · VERIFY
       # Output sukses ringkas; diagnostik lengkap hanya dicetak bila gagal
       # (selalu disimpan di /tmp/ci-logs/verify-details.log).
       # ------------------------------------------------------------------
