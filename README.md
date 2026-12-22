@@ -26,7 +26,7 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 > - Repo **private** → workflow langsung berjalan (aman).
 > - Repo **publik** → hanya berjalan setelah Anda mencentang
 >   **`confirm_public`** saat *Run workflow*. Window otorisasi dipangkas
->   30 → 10 menit, PIN default ditolak, dan **seluruh risiko Anda tanggung
+>   30 → 15 menit, PIN default ditolak, dan **seluruh risiko Anda tanggung
 >   sendiri**.
 >
 > **Fork dari repo publik tetap publik** dan tidak bisa dijadikan private —
@@ -64,8 +64,10 @@ Akses dari browser lewat Chrome Remote Desktop — tanpa install apa pun di komp
 ## Visibilitas repo: private disarankan, publik dengan risiko
 
 Saat desktop siap, workflow membuka form otorisasi Chrome Remote Desktop lewat
-Cloudflare quick tunnel. Jika berhasil, workflow menampilkan hingga dua URL
-(QUIC dan HTTP/2) yang menuju form yang sama; keduanya tetap memakai layanan
+Cloudflare quick tunnel. Workflow menunggu hostname tunnel benar-benar terbit di DNS
+otoritatif Cloudflare (lalu memeriksa HTTPS-nya) sebelum menampilkan URL, karena
+quick tunnel bisa butuh beberapa menit sebelum URL-nya bisa dibuka. Jika QUIC
+gagal, workflow mencoba HTTP/2 sebagai cadangan; keduanya tetap memakai layanan
 Cloudflare dan bukan penyedia tunnel independen. URL form mengandung **token
 acak 128-bit** yang berlaku sebagai kredensial sementara. Siapa pun yang
 membuka URL itu bisa mengirim perintah registrasi ke desktop Anda.
@@ -77,7 +79,7 @@ bertoken tadi. Karena itu:
 | | **Repo private (disarankan)** | **Repo publik (dengan konfirmasi)** |
 |---|---|---|
 | Menit Actions | pakai kuota (gratis: 2.000 mnt/bulan) | **tidak terbatas** (runner publik) |
-| Window otorisasi | ±30 menit | **±10 menit** |
+| Window otorisasi | ±30 menit | **±15 menit** |
 | PIN default `123456` | boleh (tak disarankan) | **ditolak** — wajib secret `CRD_PIN` |
 | URL form | hanya Anda (dan collaborator) | **terbaca siapa pun** |
 | Risiko pembajakan sesi | kecil | **nyata** — risiko Anda tanggung sendiri |
@@ -89,7 +91,7 @@ org, atau Anda terlanjur memakai fork (fork dari repo publik
 [tidak bisa dijadikan private](https://docs.github.com/en/pull-requests/collaborating-with-pull-requests/working-with-forks/about-permissions-and-visibility-of-forks)).
 Di mode publik, workflow menuntut konfirmasi eksplisit: centang
 **`confirm_public`** pada form *Run workflow*, dan mitigasi otomatis aktif
-(window 10 menit, PIN non-default wajib, rate-limit submit, banner risiko di
+(window 15 menit, PIN non-default wajib, rate-limit submit, banner risiko di
 form).
 
 > Log repo private tetap sensitif. Jangan bagikan log, artifact, atau Job
@@ -258,11 +260,11 @@ Setelah instalasi selesai (**±20–40 menit**), log akan menampilkan:
 [OK] FORM OTORISASI SIAP
 ```
 
-URL form juga muncul di **Job Summary** run tersebut. Coba URL tunnel pertama;
-jika tidak dapat dibuka, coba URL lainnya (bisa dari HP atau jaringan lain).
-Koneksi tunnel yang sudah terdaftar tetap ditampilkan meskipun pemeriksaan
-HTTPS awal belum berhasil. Kalau muncul error Cloudflare **1033/502**, tunggu
-±15 detik lalu refresh — tunnel mungkin masih warm-up.
+URL form juga muncul di **Job Summary** run tersebut. URL baru ditampilkan
+setelah DNS otoritatif Cloudflare menjawab dan pemeriksaan HTTPS lolos (maks
+±10 menit), jadi bisa dibuka dari HP atau jaringan lain. Kalau muncul error
+Cloudflare **1033/502**, tunggu ±15 detik lalu refresh — tunnel mungkin masih
+warm-up di edge Cloudflare.
 
 Lalu:
 
@@ -281,7 +283,7 @@ Lalu:
 Form menampilkan status secara live. Kalau registrasi gagal (kode salah,
 kedaluwarsa, atau sudah terpakai), **ambil kode BARU** di halaman headless lalu
 submit lagi ke form yang sama — **tidak perlu re-run workflow** selama window
-otorisasi masih berjalan (±30 menit di repo private, ±10 menit di repo publik;
+otorisasi masih berjalan (±30 menit di repo private, ±15 menit di repo publik;
 di repo publik submit dibatasi maksimal 3x per run).
 
 Tampilan form sudah diperbarui: layout dua kolom yang responsif, tema
@@ -295,7 +297,7 @@ preferensi bahasa/tema (`crd.lang`, `crd.theme`) yang disimpan di `localStorage`
 
 > **Jangan bagikan URL form.** URL itu mengandung token acak dan berlaku sebagai
 > kredensial sementara selama window otorisasi (±30 menit di repo private,
-> ±10 menit di repo publik).
+> ±15 menit di repo publik).
 
 ### 5. Tunggu & connect
 
@@ -349,7 +351,7 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 > ⚠ **Peringatan Keamanan Penting**
 >
 > URL form otorisasi mengandung **token acak 128-bit** yang berlaku sebagai
-> kredensial sementara (±30 menit di repo private, ±10 menit di repo publik).
+> kredensial sementara (±30 menit di repo private, ±15 menit di repo publik).
 > Siapa pun yang membuka URL tersebut dapat mengirim perintah registrasi ke
 > desktop Anda. **Jangan bagikan URL form** kepada siapa pun, dan tutup tab
 > form setelah selesai.
@@ -370,15 +372,14 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 - **Audio Wayland** lewat PipeWire CRD; aktifkan audio di klien dan pastikan
   volume tidak mute.
 - **Window otorisasi terbatas.** Setelah desktop siap, form web hanya menerima
-  perintah selama ±30 menit (repo private) atau ±10 menit (repo publik). Kalau
+  perintah selama ±30 menit (repo private) atau ±15 menit (repo publik). Kalau
   habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
   lebih cepat).
-- **Cloudflare quick tunnel tidak punya SLA.** URL-nya acak dan bisa perlu
-  di-refresh saat pertama dibuka. Workflow mencoba membuat endpoint QUIC dan
-  HTTP/2 terpisah agar Anda punya URL lain untuk dicoba; keduanya tetap
-  bergantung pada Cloudflare. Koneksi yang terdaftar tetap ditampilkan meski
-  pemeriksaan HTTPS awal gagal; jika semua tunnel mati, workflow mencoba restart
-  hingga 3 kali dan menampilkan URL yang aktif.
+- **Cloudflare quick tunnel tidak punya SLA.** URL-nya acak dan DNS publiknya
+  bisa telat terbit beberapa menit. Workflow menunggu DNS otoritatif Cloudflare
+  menjawab dan HTTPS siap sebelum URL ditampilkan (maks ±15 menit; setelah itu
+  URL tetap ditampilkan dengan peringatan). Jika tunnel mati, workflow mencoba
+  restart hingga 3 kali dan menampilkan URL baru yang sudah siap.
 - **Gunakan sesuai ToS GitHub Actions.** GitHub mengizinkan Actions untuk
   *production, testing, deployment, atau publication* software. Repo ini
   ditujukan untuk **eksperimen dan pengujian tools**; jangan dipakai sebagai
@@ -390,7 +391,7 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   - **Repo private disarankan; repo publik = risiko sendiri.** Di repo publik,
     log dan **Job Summary** (termasuk URL bertoken) terbaca siapa saja —
     sesi bisa dibajak. Mode publik memaksa konfirmasi (`confirm_public`),
-    window 10 menit, PIN non-default wajib, dan submit dibatasi; tetap saja
+    window 15 menit, PIN non-default wajib, dan submit dibatasi; tetap saja
     risikonya tidak bisa dihilangkan dan **tidak didukung** bila sesi dibajak.
   - Kode OAuth (`--code=...`) tetap **sekali pakai**. Kode dibuat setelah desktop
     siap, jadi tidak kedaluwarsa selama instalasi.
@@ -409,7 +410,7 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 | Workflow tidak muncul di tab Actions | Actions belum di-*enable* → **Settings → Actions → General → Allow all actions**. |
 | Workflow berhenti dengan "Konfirmasi diperlukan" | Repo publik tanpa konfirmasi risiko. Centang **`confirm_public`** di form *Run workflow* (risiko ditanggung sendiri), atau pakai private copy (**Use this template → Private**). |
 | URL form tidak muncul | Cek log step **Authorize & Register Chrome Remote Desktop (Web UI)**. Kalau ada `[FAIL] Tunnel tidak bisa dibuat`, jalankan ulang workflow (cache `.deb` terpakai). |
-| Halaman form menampilkan error Cloudflare 1033/502 atau gagal dimuat | Tunnel sedang warm-up. Tunggu ±15 detik lalu refresh, kemudian coba URL tunnel lain di log/Job Summary. Jika semua tunnel mati, workflow mencoba restart dan menampilkan URL aktif yang baru. |
+| Halaman form menampilkan error Cloudflare 1033/502 atau gagal dimuat | Tunnel sedang warm-up di edge Cloudflare. Tunggu ±15 detik lalu refresh. Jika URL belum muncul di log, workflow masih menunggu DNS publik (lihat pesan `Menunggu DNS publik Cloudflare`). |
 | Registrasi via form gagal | Kode OAuth sudah kedaluwarsa/terpakai. Ambil perintah **baru** di <https://remotedesktop.google.com/headless>, lalu submit lagi ke form yang sama. Tidak perlu re-run selama window otorisasi. |
 | Submit ditolak "Terlalu banyak percobaan"/"Batas percobaan" | Anda di repo publik: submit di-rate-limit (10/menit) dan dibatasi 3x per run. Tunggu ±1 menit, atau re-run workflow. |
 | Workflow berhenti "Mode publik menuntut CRD_PIN non-default" | Repo publik menolak PIN `123456`. Buat secret **`CRD_PIN`** (min. 6 digit, bukan 123456) di **Settings → Secrets and variables → Actions**, lalu re-run. |

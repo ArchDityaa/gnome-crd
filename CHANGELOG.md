@@ -5,6 +5,27 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- **Quick tunnel Cloudflare tidak lagi dianggap gagal saat DNS publik belum
+  terbit.** Sejak pertengahan Desember 2026 Cloudflare menunda penerbitan
+  record DNS quick tunnel (bisa 5–10 menit), sehingga pengecekan HTTPS 45 detik
+  di runner selalu gagal dan workflow memulai tunnel baru (nama baru, hitungan
+  mundur ulang). Sebaliknya, URL yang diumumkan terlalu dini membuat browser
+  pengguna menerima `NXDOMAIN` yang ter-cache lama. Sekarang:
+  - runner memeriksa record A langsung ke nameserver otoritatif Cloudflare
+    (`kevin`/`marjory.ns.cloudflare.com`) lewat `scripts/lib/dns-probe.py`,
+    tanpa bertanya ke resolver sistem (mencegah negative caching);
+  - setelah DNS menjawab, HTTPS dicek dengan `curl --resolve` ke IP tersebut
+    sampai endpoint `/health` membalas 200;
+  - tunnel QUIC yang sudah terdaftar dipertahankan dan ditunggu (maks ±15
+    menit) alih-alih dibunuh lalu diganti HTTP/2; HTTP/2 hanya cadangan saat
+    QUIC gagal terdaftar;
+  - URL baru diumumkan setelah siap, dan window otorisasi baru dimulai saat URL
+    siap (repo publik 10 → 15 menit) sehingga waktu tunggu DNS tidak memakan
+    jatah submit;
+  - test unit untuk parser DNS dan helper tunnel ditambahkan.
+
 ### Changed
 
 - **Workflow Cinnamon beralih ke runner `ubuntu-26.04`.** Paket Chrome Remote

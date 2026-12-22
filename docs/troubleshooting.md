@@ -56,12 +56,13 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 1. **Instalasi belum selesai.** Form baru dibuat setelah desktop siap
    (±20–40 menit). Tunggu step **Authorize & Register Chrome Remote Desktop
    (Web UI)** mulai berjalan.
-2. **DNS quick tunnel belum tersebar.** Workflow kini menunggu URL tunnel
-   dapat diakses melalui HTTPS sebelum menampilkannya. Resolver DNS di jaringan
-   Anda tetap bisa terlambat: untuk `ERR_NAME_NOT_RESOLVED`, tunggu 30–60 detik
-   lalu refresh. Jika masih gagal, coba jaringan lain atau nonaktifkan VPN /
-   DNS filtering; bila tetap gagal, jalankan ulang workflow untuk mendapat URL
-   tunnel baru. Quick tunnel tidak memiliki SLA.
+2. **DNS quick tunnel belum tersebar.** Sejak Desember 2026 Cloudflare
+   menerbitkan record DNS quick tunnel dengan delay (bisa beberapa menit).
+   Workflow menunggu DNS otoritatif Cloudflare menjawab lalu memeriksa HTTPS
+   sebelum menampilkan URL, jadi URL yang muncul di log sudah siap dibuka.
+   Jika terlanjur membuka URL lama dan muncul `ERR_NAME_NOT_RESOLVED`, resolver
+   Anda mungkin menyimpan cache NXDOMAIN; tunggu beberapa menit, coba jaringan/
+   DNS lain, atau nonaktifkan VPN/DNS filtering. Quick tunnel tidak memiliki SLA.
 3. **Tunnel sedang warm-up.** Untuk error Cloudflare **1033/502**, tunggu
    sekitar 15 detik lalu refresh.
 4. **Cloudflare gagal dibuat.** Cari log:
@@ -79,7 +80,7 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
    `timeout`. Jalankan ulang workflow; cache membuat re-run lebih cepat.
 
 > URL form hanya berlaku selama window otorisasi (±30 menit repo private,
-> ±10 menit repo publik). Jangan menutup tab form sebelum registrasi
+> ±15 menit repo publik). Jangan menutup tab form sebelum registrasi
 > selesai; kalau tab tertutup, buka lagi URL yang sama selama window masih ada.
 
 > Form punya toggle bahasa **ID/EN** dan tema **Auto/Light/Dark** di header;
@@ -117,7 +118,7 @@ kadaluarsa. Bisa juga karena:
 5. Paste ke form yang sama, lalu submit lagi.
 
 Workflow akan mencoba mendaftarkan kode baru itu. Anda bisa mengulang selama
-window otorisasi masih berjalan (±30 menit repo private, ±10 menit repo
+window otorisasi masih berjalan (±30 menit repo private, ±15 menit repo
 publik; submit di repo publik dibatasi maksimal 3x per run). Tidak perlu
 re-run workflow.
 

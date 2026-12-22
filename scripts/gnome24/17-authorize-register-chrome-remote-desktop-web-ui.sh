@@ -21,12 +21,12 @@ TIMEOUT_MINUTES=30
 # Mode publik: URL form (ber-token) terbaca siapa pun di log/Job Summary
 # publik, sehingga sesi bisa dibajak. Risiko sudah dikonfirmasi user lewat
 # input "confirm_public" di workflow. Mitigasi di sini:
-#   - window otorisasi dipangkas 30 -> 10 menit,
+#   - window otorisasi dipangkas 30 -> 15 menit,
 #   - PIN default ditolak (lihat cek CRD_PIN di bawah),
 #   - banner peringatan ekstra di log + Job Summary (announce_url).
 REPO_PUBLIC="${REPO_PUBLIC:-false}"
 if [ "$REPO_PUBLIC" = "true" ]; then
-  TIMEOUT_MINUTES=10
+  TIMEOUT_MINUTES=15
   echo -e "${C_YELLOW}[INFO] Mode publik: window otorisasi dipangkas jadi ${TIMEOUT_MINUTES} menit.${C_NC}"
 fi
 
@@ -124,14 +124,14 @@ announce_url() {
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
     echo -e "      [INFO] URL tunnel $((index + 1)) : ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
     if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
-      echo -e "      [WARN] Pemeriksaan HTTPS belum berhasil; coba URL ini jika URL lain gagal."
+      echo -e "      [WARN] DNS publik/HTTPS tunnel belum terverifikasi; coba buka setelah beberapa saat atau jalankan ulang workflow."
     fi
   done
   echo -e "      [INFO] Batas : ${TIMEOUT_MINUTES} menit"
   echo ""
   echo "      Langkah:"
   echo "      1. Buka URL di atas (bisa dari HP / jaringan lain)."
-  echo "         Jika muncul error Cloudflare, tunggu ~15 detik lalu refresh."
+  echo "         URL ditampilkan setelah DNS publiknya siap; jika masih ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain."
   echo "      2. Buka https://remotedesktop.google.com/headless di tab lain,"
   echo "         login, Begin -> Next -> Authorize."
   echo "      3. Copy SELURUH perintah Debian Linux, paste ke form, submit."
@@ -160,7 +160,7 @@ announce_url() {
         echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
       done
       echo ""
-      echo "_Jika URL menampilkan error Cloudflare (1033/502), tunggu ~15 detik lalu refresh atau coba URL tunnel lainnya._"
+      echo "_URL ditampilkan setelah DNS publik Cloudflare menjawab. Jika muncul ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain (resolver Anda mungkin masih menyimpan cache NXDOMAIN)._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -204,14 +204,7 @@ register_command() {
 
 RESULT=""
 
-if ! start_tunnel; then
-  echo -e "${C_YELLOW}[WARN] Tunnel QUIC gagal, mencoba protocol http2...${C_NC}"
-fi
-if ! start_tunnel http2; then
-  echo -e "${C_YELLOW}[WARN] Tunnel http2 alternatif gagal dibuat.${C_NC}"
-fi
-
-if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
+if ! crd_tunnel_ensure_public ""; then
   echo -e "${C_RED}[FAIL] Cloudflare quick tunnel tidak bisa dibuat.${C_NC}"
   crd_tunnel_print_logs
 
@@ -221,6 +214,9 @@ if [ "${#CRD_TUNNEL_URLS[@]}" -eq 0 ]; then
   echo -e "${C_RED}[FAIL] Tunnel tidak bisa dibuat.${C_NC}"
   exit 1
 else
+  DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+  python3 "$SERVER" set-status waiting \
+    "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
   announce_url
 
   echo -e "${C_YELLOW}[INFO] Menunggu perintah dari form web (maks ${TIMEOUT_MINUTES} menit)...${C_NC}"
@@ -253,13 +249,16 @@ else
     if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       echo -e "${C_YELLOW}[WARN] Tunnel berhenti. Restart ${TUNNEL_RESTARTS}/3...${C_NC}"
-      if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! start_tunnel; then
+      if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! crd_tunnel_ensure_public ""; then
         python3 "$SERVER" set-status failed \
           "Tunnel bermasalah. Jalankan ulang workflow." \
           --error "cloudflared berhenti berulang kali" || true
         echo -e "${C_RED}[FAIL] Tunnel tidak bisa dipertahankan.${C_NC}"
         exit 1
       fi
+      DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+      python3 "$SERVER" set-status waiting \
+        "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
       announce_url
     fi
 

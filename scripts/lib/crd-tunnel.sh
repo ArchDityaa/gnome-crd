@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+CRD_TUNNEL_LIB_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+
 crd_tunnel_init() {
   CRD_TUNNEL_ATTEMPTS=0
   CRD_TUNNEL_PIDS=()
@@ -10,10 +12,9 @@ crd_tunnel_init() {
 
 crd_tunnel_start() {
   local proto="${1:-}"
-  local log_file pid url registered=false healthy=false
-  local connect_deadline health_deadline=""
+  local log_file pid url registered=false
+  local connect_deadline
   local start_timeout="${CRD_TUNNEL_START_TIMEOUT:-45}"
-  local health_grace="${CRD_TUNNEL_HEALTH_GRACE:-12}"
 
   CRD_TUNNEL_ATTEMPTS=$((CRD_TUNNEL_ATTEMPTS + 1))
   log_file="$STATE_DIR/tunnel-${CRD_TUNNEL_ATTEMPTS}.log"
@@ -33,21 +34,8 @@ crd_tunnel_start() {
 
   while [ "$SECONDS" -lt "$connect_deadline" ]; do
     url="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$log_file" | head -n1 || true)"
-    if grep -q 'Registered tunnel connection' "$log_file"; then
+    if [ -n "$url" ] && grep -q 'Registered tunnel connection' "$log_file"; then
       registered=true
-      if [ -z "$health_deadline" ]; then
-        health_deadline=$((SECONDS + health_grace))
-      fi
-    fi
-
-    if [ -n "$url" ] && curl --silent --fail --output /dev/null \
-      --connect-timeout 2 --max-time 3 "${url}/${TOKEN}/health"; then
-      healthy=true
-      registered=true
-      break
-    fi
-
-    if [ "$registered" = true ] && [ "$SECONDS" -ge "$health_deadline" ]; then
       break
     fi
     kill -0 "$pid" 2>/dev/null || break
@@ -57,10 +45,7 @@ crd_tunnel_start() {
   if [ -n "$url" ] && [ "$registered" = true ] && kill -0 "$pid" 2>/dev/null; then
     CRD_TUNNEL_PIDS+=("$pid")
     CRD_TUNNEL_URLS+=("$url")
-    CRD_TUNNEL_HEALTHY+=("$healthy")
-    if [ "$healthy" != true ]; then
-      echo "::warning::Tunnel terdaftar di Cloudflare, tetapi pemeriksaan HTTPS publik belum berhasil. URL tetap ditampilkan untuk dicoba."
-    fi
+    CRD_TUNNEL_HEALTHY+=(false)
     return 0
   fi
 
@@ -108,6 +93,106 @@ crd_tunnel_any_alive() {
     if kill -0 "$pid" 2>/dev/null; then
       return 0
     fi
+  done
+  return 1
+}
+
+# Probe DNS otoritatif Cloudflare lalu HTTPS lewat --resolve (tanpa resolver
+# sistem, supaya NXDOMAIN dini tidak masuk cache resolver runner).
+crd_tunnel_probe() {
+  local url="$1"
+  local host ip code
+  host="${url#https://}"
+  local probe_script="${CRD_TUNNEL_PROBE_SCRIPT:-$CRD_TUNNEL_LIB_DIR/dns-probe.py}"
+  ip="$(python3 "$probe_script" "$host" 2>/dev/null || true)"
+  if [ -z "$ip" ]; then
+    return 1
+  fi
+  code="$(curl --silent --output /dev/null --write-out '%{http_code}' \
+    --connect-timeout 3 --max-time 5 \
+    --resolve "${host}:443:${ip}" "${url}/${TOKEN}/health" 2>/dev/null || true)"
+  if [ "$code" != "200" ]; then
+    return 1
+  fi
+  printf '%s' "$ip"
+}
+
+# Tunggu tunnel aktif sampai DNS publik + HTTPS-nya siap.
+# Return 0 = siap, 1 = batas waktu habis, 2 = tidak ada proses tunnel hidup.
+crd_tunnel_wait_ready() {
+  local hard_deadline="${1:-}"
+  local max_wait="${CRD_TUNNEL_DNS_TIMEOUT:-900}"
+  local interval="${CRD_TUNNEL_DNS_INTERVAL:-3}"
+  local now deadline start next_status index ip ready
+  now="$(date +%s)"
+  deadline=$((now + max_wait))
+  if [ -n "$hard_deadline" ] && [ "$hard_deadline" -lt "$deadline" ]; then
+    deadline="$hard_deadline"
+  fi
+  start="$now"
+  next_status=$((now + 15))
+
+  while :; do
+    crd_tunnel_prune_dead
+    if [ "${#CRD_TUNNEL_PIDS[@]}" -eq 0 ]; then
+      return 2
+    fi
+    ready=false
+    for index in "${!CRD_TUNNEL_PIDS[@]}"; do
+      if [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ]; then
+        ready=true
+        break
+      fi
+      if ip="$(crd_tunnel_probe "${CRD_TUNNEL_URLS[$index]}")"; then
+        CRD_TUNNEL_HEALTHY[index]=true
+        echo "  [INFO] Tunnel siap diakses publik: ${CRD_TUNNEL_URLS[$index]} (IP $ip, $(( $(date +%s) - start ))s)"
+        ready=true
+        break
+      fi
+    done
+    if [ "$ready" = true ]; then
+      return 0
+    fi
+    now="$(date +%s)"
+    if [ "$now" -ge "$deadline" ]; then
+      return 1
+    fi
+    if [ "$now" -ge "$next_status" ]; then
+      echo "  [INFO] Menunggu DNS publik Cloudflare (propagasi quick tunnel)... $((now - start))s"
+      next_status=$((now + 15))
+    fi
+    sleep "$interval"
+  done
+}
+
+# Pastikan ada minimal satu tunnel hidup dan sudah bisa diakses publik.
+crd_tunnel_ensure_public() {
+  local deadline="${1:-}"
+  local attempt rc=0
+
+  for attempt in 1 2; do
+    if ! crd_tunnel_any_alive; then
+      if ! crd_tunnel_start; then
+        echo "::warning::Tunnel QUIC gagal, mencoba protocol http2..."
+        if ! crd_tunnel_start http2; then
+          echo "::warning::Tunnel http2 alternatif gagal dibuat."
+          return 1
+        fi
+      fi
+      echo "  [INFO] Menunggu tunnel bisa diakses publik (DNS Cloudflare)..."
+    fi
+    rc=0
+    crd_tunnel_wait_ready "$deadline" || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      return 0
+    fi
+    if [ "$rc" -eq 1 ]; then
+      echo "::warning::DNS publik tunnel belum menyebar sampai batas waktu; URL tetap ditampilkan dengan peringatan."
+      return 0
+    fi
+    echo "::warning::Tunnel berhenti sebelum siap; mencoba start ulang (${attempt}/2)..."
+    crd_tunnel_cleanup
+    crd_tunnel_prune_dead
   done
   return 1
 }
