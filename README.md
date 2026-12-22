@@ -262,7 +262,7 @@ Setelah instalasi selesai (**±20–40 menit**), log akan menampilkan:
 
 URL form juga muncul di **Job Summary** run tersebut. URL baru ditampilkan
 setelah DNS otoritatif Cloudflare menjawab dan pemeriksaan HTTPS lolos (maks
-±10 menit), jadi bisa dibuka dari HP atau jaringan lain. Kalau muncul error
+±15 menit), jadi bisa dibuka dari HP atau jaringan lain. Kalau muncul error
 Cloudflare **1033/502**, tunggu ±15 detik lalu refresh — tunnel mungkin masih
 warm-up di edge Cloudflare.
 
