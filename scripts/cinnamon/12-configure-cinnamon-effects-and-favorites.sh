@@ -28,10 +28,6 @@ FAVORITES="['google-chrome.desktop', 'code.desktop', 'org.gnome.Terminal.desktop
 if [ -f /usr/share/applications/cinnamon-settings.desktop ]; then
   FAVORITES="$FAVORITES, 'cinnamon-settings.desktop'"
 fi
-for f in /usr/share/applications/*opencode*.desktop; do
-  [ -e "$f" ] || continue
-  FAVORITES="$FAVORITES, '$(basename "$f")'"
-done
 FAVORITES="$FAVORITES]"
 set_gs org.cinnamon favorite-apps "$FAVORITES"
 

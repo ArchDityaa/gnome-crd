@@ -30,7 +30,6 @@ DETAIL="$CI_LOG_DIR/verify-details.log"
   echo "## CRD status";        systemctl status chrome-remote-desktop@runner --no-pager
   echo "## extension";         ls -l /usr/share/gnome-shell/extensions/force-animations@software-rendering/
   echo "## kvm";               ls -l /dev/kvm; getent group kvm libvirt
-  echo "## opencode";          dpkg -l | grep -i opencode
 } > "$DETAIL" 2>&1 || true
 
 verify_fail() {
@@ -130,7 +129,7 @@ else
   warn "Timezone bukan Asia/Jakarta"
 fi
 command -v safe-upgrade > /dev/null || warn "safe-upgrade tidak ditemukan"
-ok "Aplikasi: Chrome $(google-chrome --version 2>/dev/null | awk '{print $3}') · VS Code $(code --version 2>/dev/null | head -n 1) · OpenCode $(opencode --version 2>/dev/null)"
+ok "Aplikasi: Chrome $(google-chrome --version 2>/dev/null | awk '{print $3}') · VS Code $(code --version 2>/dev/null | head -n 1)"
 
 # --- KVM & virtualisasi ---
 if sudo -u runner test -r /dev/kvm && sudo -u runner test -w /dev/kvm; then

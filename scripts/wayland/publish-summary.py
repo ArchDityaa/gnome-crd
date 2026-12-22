@@ -40,7 +40,7 @@ if not failed:
             '- Perangkat: `gnome` · Pengguna: `runner`',
             f'- PIN: {pin}']
     vers = [('GNOME Shell', 'GNOME_V'), ('Chrome', 'CHROME_V'), ('VS Code', 'CODE_V'),
-            ('OpenCode', 'OC_V'), ('Chrome Remote Desktop', 'CRD_V')]
+            ('Chrome Remote Desktop', 'CRD_V')]
     out += ['', '### Versi terpasang', '', '| Komponen | Versi |', '|---|---|']
     for name, key in vers:
         out.append(f"| {name} | {os.environ.get(key) or '-'} |")
