@@ -92,6 +92,8 @@ TUNNEL_RESTARTS=0
 
 start_tunnel() {
   local proto="${1:-}"
+  local _deadline=$((SECONDS + 45))
+  local _url_seen=false
   : > "$TUNNEL_LOG"
   if [ -n "$proto" ]; then
     nohup "$CLOUDFLARED" tunnel --no-autoupdate --protocol "$proto" \
@@ -102,15 +104,25 @@ start_tunnel() {
   fi
   TUNNEL_PID=$!
   PUBLIC_URL=""
-  local _i
-  for _i in {1..30}; do
+  while [ "$SECONDS" -lt "$_deadline" ]; do
     PUBLIC_URL="$(grep -oE 'https://[a-z0-9-]+\.trycloudflare\.com' "$TUNNEL_LOG" | head -n1 || true)"
     if [ -n "$PUBLIC_URL" ]; then
-      return 0
+      _url_seen=true
+      if curl --silent --fail --output /dev/null \
+        --connect-timeout 2 --max-time 3 "${PUBLIC_URL}/${TOKEN}/health"; then
+        return 0
+      fi
     fi
-    kill -0 "$TUNNEL_PID" 2>/dev/null || return 1
+    if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+      PUBLIC_URL=""
+      return 1
+    fi
     sleep 1
   done
+  if [ "$_url_seen" = true ]; then
+    warn "URL tunnel muncul, tetapi DNS/HTTPS belum siap setelah 45 detik"
+  fi
+  PUBLIC_URL=""
   return 1
 }
 
@@ -146,7 +158,9 @@ announce_url() {
   fi
   kv "URL" "${url}/${TOKEN}/"
   echo ""
-  echo "    1. Buka URL di atas (error Cloudflare? tunggu ~15 detik lalu refresh)."
+  echo "    1. Jika ERR_NAME_NOT_RESOLVED, tunggu 30-60 detik lalu refresh."
+  echo "       Jika tetap gagal, coba jaringan/DNS lain; quick tunnel tanpa SLA."
+  echo "       Untuk error Cloudflare 1033/502, tunggu ~15 detik lalu refresh."
   echo "    2. Buka https://remotedesktop.google.com/headless -> Begin -> Next -> Authorize."
   echo "    3. Salin perintah \"Debian Linux\", tempel di form, lalu submit."
   echo ""
@@ -169,7 +183,7 @@ announce_url() {
       echo ""
       echo "**<${url}/${TOKEN}/>**"
       echo ""
-      echo "_Jika muncul error Cloudflare (1033/502), tunggu ~15 detik lalu refresh._"
+      echo "_Untuk ERR_NAME_NOT_RESOLVED, tunggu 30–60 detik lalu refresh atau coba jaringan/DNS lain. Untuk 1033/502, tunggu sekitar 15 detik lalu refresh._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }

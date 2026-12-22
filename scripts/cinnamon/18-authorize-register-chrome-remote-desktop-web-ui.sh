@@ -112,7 +112,10 @@ start_tunnel() {
         return 0
       fi
     fi
-    kill -0 "$TUNNEL_PID" 2>/dev/null || return 1
+    if ! kill -0 "$TUNNEL_PID" 2>/dev/null; then
+      PUBLIC_URL=""
+      return 1
+    fi
     sleep 1
   done
   if [ "$_url_seen" = true ]; then
