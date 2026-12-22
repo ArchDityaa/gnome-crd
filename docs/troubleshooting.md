@@ -79,13 +79,16 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
    `TS_AUTHKEY` valid.
 5. **Tunnel manager mati di tengah jalan.** Workflow mencoba restart hingga 3
    kali. URL publik akan **berubah**; URL baru yang sudah terverifikasi dicetak
-   di log dan Job Summary. Token dan kunci E2E tetap sama, tetapi URL lama
-   tidak bisa dipakai lagi.
+   di log dan Job Summary. Token dan kunci E2E tetap sama, dan pakai URL baru
+   yang diumumkan karena URL lama bukan lagi jalur utama.
 6. **Window otorisasi habis.** Workflow berhenti dan meninggalkan status
-   `timeout`. Jalankan ulang workflow; cache membuat re-run lebih cepat.
+   `timeout`; submit setelah deadline ditolak server dengan 409. Jalankan ulang
+   workflow; cache membuat re-run lebih cepat.
 
 > URL form, token, dan kunci E2E hanya berlaku selama window otorisasi (±30
-> menit repo private, ±15 menit repo publik). Jangan menutup tab form sebelum
+> menit repo private, ±15 menit repo publik). Timer dihitung ulang saat URL
+> utama berganti setelah failover atau tunnel direstart, agar Anda sempat
+> membuka URL pengganti yang baru diumumkan. Jangan menutup tab form sebelum
 > registrasi selesai; kalau tab tertutup, buka lagi URL yang sama dan masukkan
 > kunci E2E selama window masih ada.
 
@@ -97,11 +100,17 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 
 ---
 
-## 2b. Form menolak submit: "Kunci E2E salah"
+## 2b. Form menolak submit: "Kunci E2E salah" / window habis
 
 Salin ulang kunci E2E format `XXXX-XXXX-XXXX-XXXX` dari log step otorisasi atau
 Job Summary. Kunci berbeda tiap run dan bukan token di URL. Pastikan tidak ada
 spasi/karakter salah; tombol submit baru aktif setelah kunci valid.
+
+Jika pesan menyebut **"Waktu tunggu sudah habis"**, deadline window sudah lewat
+(atau status `timeout`); submit ditolak dengan 409. Jalankan ulang workflow —
+kode atau kunci E2E baru akan dibuat untuk run berikutnya.
+
+---
 
 ## 3. Registrasi CRD gagal / kode auth bermasalah
 
@@ -131,7 +140,8 @@ kadaluarsa. Bisa juga karena:
 
 Workflow akan mencoba mendaftarkan kode baru itu. Anda bisa mengulang selama
 window otorisasi masih berjalan (±30 menit repo private, ±15 menit repo
-publik; submit di repo publik dibatasi maksimal 3x per run). Tidak perlu
+publik; timer dihitung ulang saat URL utama berganti karena failover/restart
+tunnel; submit di repo publik dibatasi maksimal 3x per run). Tidak perlu
 re-run workflow.
 
 Kalau window sudah habis atau tunnel sudah tidak ada, jalankan ulang workflow.
@@ -172,10 +182,9 @@ Nama device yang muncul adalah **gnome** (workflow GNOME) atau **cinnamon**
 
 ## 5. Tidak bisa connect / PIN ditolak
 
-- PIN default adalah `123456`. Kalau Anda set secret `CRD_PIN`, pakai nilai itu
-  (di repo publik, secret `CRD_PIN` non-default **wajib** — PIN default
-  ditolak sejak awal job).
-  (minimal 6 digit).
+- PIN default adalah `123456`; secret `CRD_PIN` minimal 6 digit. Kalau Anda set
+  secret `CRD_PIN`, pakai nilai itu (di repo publik, secret `CRD_PIN`
+  non-default **wajib** — PIN default ditolak sejak awal job).
 - Halaman CRD kadang butuh beberapa detik setelah device muncul; coba lagi.
 - Kalau PIN salah terus, hentikan workflow, jalankan ulang, lalu registrasi
   ulang dengan perintah `headless` baru (registrasi baru akan mengganti PIN).

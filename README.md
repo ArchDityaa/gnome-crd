@@ -81,7 +81,7 @@ bersama URL; server menolak token atau kunci yang salah. Tanpa keduanya, form
 mengembalikan 404/400.
 
 URL, token, dan kunci E2E sengaja ditampilkan di **log Actions** dan **Job
-Summary** agar Anda bisa membukanya. Di repo publik, keduanya bisa dibaca siapa
+Summary** agar Anda bisa membukanya. Di repo publik, semuanya bisa dibaca siapa
 saja — termasuk URL bertoken dan kunci E2E. Karena itu:
 
 | | **Repo private (disarankan)** | **Repo publik (dengan konfirmasi)** |
@@ -111,17 +111,24 @@ Ingin URL tetap dan tidak bergantung tunnel publik acak? Tambahkan secret di
 **Settings → Secrets and variables → Actions**:
 
 - **Cloudflare Named Tunnel:** `CLOUDFLARE_TUNNEL_TOKEN` dan
-  `CLOUDFLARE_TUNNEL_HOSTNAME` (mis. `crd.example.com`). Arahkan ingress tunnel
-  ke `http://localhost:8787`; workflow mengunduh `cloudflared` dan
-  menjalankannya dengan token tersebut.
-- **Tailscale Funnel:** `TS_AUTHKEY`. Workflow memasang Tailscale bila secret
-  ada, lalu manager menjalankan `tailscale up` + `tailscale funnel` ke port
-  form.
+  `CLOUDFLARE_TUNNEL_HOSTNAME` (mis. `crd.example.com`). Buat remote-managed
+  tunnel di dashboard Cloudflare dengan public hostname tersebut dan ingress
+  service `http://localhost:8787`, lalu salin token tunnel-nya. DNS record
+  dikelola Cloudflare; workflow mengunduh `cloudflared` dan menjalankannya
+  dengan token tersebut.
+- **Tailscale Funnel:** `TS_AUTHKEY`. Aktifkan HTTPS dan Funnel di tailnet
+  (termasuk node attribute `funnel` di ACL), lalu isi auth key. Workflow
+  memasang Tailscale bila secret ada; manager menjalankan `tailscale up`
+  (`--authkey`, `--hostname`, tanpa accept-routes/DNS) + `tailscale funnel --bg
+  8787`. Hostname default `crd-auth-NNNN`; set variable repo `CRD_TS_HOSTNAME`
+  (label hostname, tanpa domain) untuk nama tetap. URL yang diverifikasi adalah
+  `https://<hostname>.<tailnet>.ts.net`.
 
 Opsional, variable repo `CRD_TUNNEL_PROVIDERS` mengatur provider dan urutannya,
 mis. `owned,tailscale,localhost.run,pinggy,cloudflare` (alias `owned` =
 Cloudflare Named). Bila secret tidak diisi, provider tersebut dilewati dan
-default tetap memakai localhost.run, Pinggy, dan Cloudflare quick.
+default tetap memakai localhost.run, Pinggy, dan Cloudflare quick. Kredensial
+provider tetap tidak pernah dicetak ke log manager.
 
 ---
 
@@ -399,8 +406,10 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 - **Audio Wayland** lewat PipeWire CRD; aktifkan audio di klien dan pastikan
   volume tidak mute.
 - **Window otorisasi terbatas.** Setelah desktop siap, form web hanya menerima
-  perintah selama ±30 menit (repo private) atau ±15 menit (repo publik). Kalau
-  habis, workflow gagal dan perlu dijalankan ulang (cache `.deb` membuat re-run
+  perintah selama ±30 menit (repo private) atau ±15 menit (repo publik). Timer
+  dihitung ulang saat URL utama berganti setelah failover atau tunnel direstart,
+  agar Anda sempat membuka URL pengganti yang baru diverifikasi. Kalau habis,
+  workflow berhenti dan perlu dijalankan ulang (cache `.deb` membuat re-run
   lebih cepat).
 - **Tunnel publik memakai beberapa provider (localhost.run, Pinggy, Cloudflare
   quick; opsional Cloudflare Named/Tailscale).** Semua kandidat diverifikasi
@@ -487,8 +496,7 @@ Panduan pengembangan: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── lib/
 │   │   ├── crd-tunnel.sh        # wrapper bash untuk tunnel-manager
 │   │   ├── tunnel-manager.py    # orkestrasi multi-provider + failover
-│   │   ├── tunnel_verify.py     # DNS + HTTPS + verifikasi health ber-nonce
-│   │   └── dns-probe.py         # probe DNS Cloudflare
+│   │   └── tunnel_verify.py     # DNS + HTTPS + verifikasi health ber-nonce
 │   └── safe-upgrade.sh          # helper anti-putus-sesi
 ├── assets/
 │   ├── gnome24/                 # apt pin, dconf, .desktop, session, ekstensi
@@ -532,7 +540,8 @@ yamllint .
 # shellcheck membaca aturan repo dari .shellcheckrc (SC2016/SC2034/SC2012
 # memang disengaja); -x mengikuti file yang di-source.
 find scripts assets -name '*.sh' -print0 | xargs -0 shellcheck -x
-python3 -m py_compile scripts/crd-web-auth.py scripts/wayland/*.py
+python3 -m py_compile scripts/crd-web-auth.py scripts/lib/*.py scripts/wayland/*.py
+python3 -m unittest discover -s tests -v
 # actionlint: https://github.com/rhysd/actionlint
 actionlint -ignore SC2016 -ignore SC2034 -ignore SC2012 \
   -ignore 'label "ubuntu-26.04" is unknown'

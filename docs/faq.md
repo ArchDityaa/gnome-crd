@@ -36,15 +36,18 @@ Kalau ketiganya menghalangi dan Anda tetap ingin jalan, ada dua jalan keluar:
   (min. 6 digit, bukan `123456` — validasi **fail-fast** di awal job menolak
   run tanpa secret ini, jadi gagal dalam hitungan detik, bukan setelah
   instalasi), lalu jalankan workflow di repo publik dengan centang
-  **`confirm_public`**, dan pahami bahwa URL form di log publik bisa dipakai
-  orang lain untuk membajak sesi Anda (lihat README bagian *Visibilitas repo*).
+  **`confirm_public`**, dan pahami bahwa URL form dan kunci E2E di log publik
+  bisa dipakai orang lain untuk membajak sesi Anda (lihat README bagian
+  *Visibilitas repo*).
 
 ## Berapa lama sesi bisa hidup?
 
 Maksimum **6 jam** per run (batas job GitHub-hosted). Workflow mengatur
 `timeout-minutes: 360` dan menghitung sisa waktu dari awal job, lalu runner
 dimatikan. Window otorisasi (±30 menit di repo private, ±15 menit di repo
-publik) memakai bagian dari waktu tersebut.
+publik) memakai bagian dari waktu tersebut. Timer dihitung ulang saat URL utama
+berganti setelah failover atau tunnel direstart, agar Anda sempat membuka URL
+pengganti yang baru diumumkan.
 
 ## Apakah data saya tersimpan?
 
@@ -111,10 +114,12 @@ saat dipakai.
 1. Jalankan salah satu workflow (**GNOME 24.04**, **GNOME 26 + CRD (Wayland
    BETA)**, atau **Cinnamon 26**) tanpa input auth.
 2. Tunggu sampai log menampilkan `[OK] FORM OTORISASI SIAP` (±20–40 menit).
-3. Buka URL form dari log atau **Job Summary**.
+3. Buka URL form dari log atau **Job Summary**, lalu salin **kunci E2E**
+   (`XXXX-XXXX-XXXX-XXXX`) dari log/Summary yang sama.
 4. Di tab lain, buka <https://remotedesktop.google.com/headless>, lalu
    **Begin → Next → Authorize**.
-5. Copy **seluruh** perintah **Debian Linux**, paste ke form, submit.
+5. Copy **seluruh** perintah **Debian Linux**, paste ke form, masukkan kunci
+   E2E, lalu submit.
 6. Setelah `[OK] CHROME REMOTE DESKTOP READY`, buka
    <https://remotedesktop.google.com/access> dan pilih device `gnome` atau
    `cinnamon` sesuai workflow.
@@ -133,7 +138,8 @@ OAuth tidak disimpan di browser.
 ## Kalau kode auth gagal, apakah harus re-run workflow?
 
 **Tidak**, selama window otorisasi masih berjalan (±30 menit repo private,
-±15 menit repo publik — di repo publik submit dibatasi maksimal 3x per run).
+±15 menit repo publik — di repo publik submit dibatasi maksimal 3x per run;
+timer dihitung ulang saat URL utama berganti karena failover/restart tunnel).
 Setelah registrasi gagal, form aktif lagi. Ambil kode **baru** di halaman
 headless, lalu submit lagi ke form yang sama. Workflow akan mencoba
 mendaftarkan kode baru tanpa re-run.
@@ -150,8 +156,13 @@ Form web adalah halaman kecil yang dijalankan workflow di dalam runner
 menyalakan beberapa provider secara paralel:
 
 - **Cloudflare Named Tunnel** (prioritas 1, opsional) bila secret
-  `CLOUDFLARE_TUNNEL_TOKEN` + `CLOUDFLARE_TUNNEL_HOSTNAME` diisi;
+  `CLOUDFLARE_TUNNEL_TOKEN` + `CLOUDFLARE_TUNNEL_HOSTNAME` diisi; tunnel
+  remote-managed di Cloudflare harus memakai public hostname itu dengan ingress
+  `http://localhost:8787`;
 - **Tailscale Funnel** (prioritas 2, opsional) bila secret `TS_AUTHKEY` diisi;
+  tailnet harus mengaktifkan HTTPS + Funnel (node attribute `funnel` di ACL).
+  Hostname default `crd-auth-NNNN`, atau set variable repo `CRD_TS_HOSTNAME`
+  (label hostname tanpa domain); URL akhir `https://<hostname>.<tailnet>.ts.net`;
 - **localhost.run** (`https://<acak>.app.lhr.life`);
 - **Pinggy** (`https://<acak>.run.pinggy-free.link`);
 - **Cloudflare quick tunnel** (`https://<acak>.trycloudflare.com`).

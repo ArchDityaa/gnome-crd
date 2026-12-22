@@ -79,6 +79,28 @@ class TunnelVerifyTest(unittest.TestCase):
         self.assertFalse(verify.probe_tunnel("https://abc.app.lhr.life", "tok", "")[0])
         self.assertFalse(verify.probe_tunnel("https://bad host", "tok", "nonce")[0])
 
+    def test_hostname_regex_requires_valid_dns_labels(self) -> None:
+        for host in (
+            "abc.app.lhr.life",
+            "crd.example.com",
+            "xn--bcher-kva.example",
+            "a-b.c-d.ts.net",
+        ):
+            with self.subTest(valid=host):
+                self.assertIsNotNone(verify.HOST_RE.fullmatch(host))
+        for host in (
+            "",
+            "localhost",
+            "bad..host",
+            ".example.com",
+            "-bad.example.com",
+            "bad-.example.com",
+            "bad_host.example.com",
+            "example.com.",
+        ):
+            with self.subTest(invalid=host):
+                self.assertIsNone(verify.HOST_RE.fullmatch(host))
+
 
 class ManagerSelectionTest(unittest.TestCase):
     def setUp(self) -> None:
@@ -102,6 +124,13 @@ class ManagerSelectionTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"CRD_TUNNEL_PROVIDERS": "owned", "CLOUDFLARE_TUNNEL_TOKEN": "tok"},
                              clear=False), \
                 mock.patch.dict(os.environ, {"CLOUDFLARE_TUNNEL_HOSTNAME": "", "CRD_TUNNEL_HOSTNAME": ""}):
+            self.assertEqual(manager_mod.build_providers(self.manager), [])
+        with mock.patch.dict(os.environ, {
+            "CRD_TUNNEL_PROVIDERS": "cloudflare-named",
+            "CLOUDFLARE_TUNNEL_TOKEN": "tok",
+            "CLOUDFLARE_TUNNEL_HOSTNAME": "bad..example.com",
+            "CRD_TUNNEL_HOSTNAME": "",
+        }, clear=False):
             self.assertEqual(manager_mod.build_providers(self.manager), [])
 
     def test_primary_priority_and_failover(self) -> None:

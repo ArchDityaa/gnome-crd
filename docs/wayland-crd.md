@@ -316,12 +316,15 @@ Jika belum terdengar:
 
 ## 8. Cara menjalankan & memverifikasi
 
-1. Buat **private copy** via **Use this template → Private** (bukan fork), lalu
-   aktifkan **Actions**.
-2. (Opsional) Tambah secret `CRD_PIN` (min. 6 digit) dan/atau `RUNNER_PASSWORD`
-   di Settings → Secrets and variables → Actions.
+1. Buat **private copy** via **Use this template → Private** (bukan fork) dan
+   aktifkan **Actions**. Alternatif repo publik: centang `confirm_public` saat
+   *Run workflow* dan siapkan secret `CRD_PIN` non-default.
+2. (Opsional) Tambah secret `CRD_PIN` (min. 6 digit), `RUNNER_PASSWORD`, serta
+   `CLOUDFLARE_TUNNEL_TOKEN` + `CLOUDFLARE_TUNNEL_HOSTNAME` atau `TS_AUTHKEY`
+   untuk tunnel milik sendiri (lihat README bagian *Tunnel milik sendiri*).
 3. Jalankan workflow **GNOME 26 + CRD (Wayland BETA)** (±20–40 menit).
-4. Authorize lewat form web, lalu connect ke device `gnome`.
+4. Buka URL form dari log/Job Summary, authorize lewat form dengan kunci E2E,
+   lalu connect ke device `gnome`.
 5. Setelah `[OK] CHROME REMOTE DESKTOP READY`, tunggu ±1–2 menit sebelum
    connect pertama agar host/EI dan PipeWire settle.
 6. Jika layar sempat blank, tunggu 1–2 menit lalu reconnect — watchdog akan
@@ -514,9 +517,12 @@ usable through Chrome Remote Desktop 157 with AV1 video at ~60 fps, PipeWire
 audio, working input via Mutter RemoteDesktop/EI, and smooth animations on
 software rendering.
 
-**IMPORTANT: Private repository required.** This workflow displays authorization
-URLs containing secret tokens in logs and Job Summary. It refuses to run on a
-public repository. Do not fork a public repo (forks stay public). Use
+**IMPORTANT: A private repository is recommended; public repos require
+confirmation.** This workflow displays the authorization form URL (token in the
+`#` fragment) and the E2E key in logs and Job Summary. On a public repository it
+runs only after you tick `confirm_public` and configure a non-default `CRD_PIN`;
+anyone who can read the repository can read those logs and hijack the session,
+so you bear the risk. Forks of public repos stay public; for the safe path use
 **Use this template → Create a new repository → Private**, then run the
 **GNOME 26 + CRD (Wayland BETA)** workflow from your private copy.
 
@@ -535,7 +541,7 @@ Key pieces: `CHROME_REMOTE_DESKTOP_USE_WAYLAND=GNOME`, a headless
 `XDG_CURRENT_DESKTOP=GNOME`), the `force-animations@software-rendering`
 extension, and a crash watchdog for the upstream EI reconnect bug.
 
-**Wayland troubleshooting** is in section 9: private-repo guard, missing
+**Wayland troubleshooting** is in section 9: public-mode confirmation, missing
 Wayland socket, EI session crash, PipeWire format negotiation, AV1/fps, audio,
 blank screen, duplicate `gnome` device, and 6-hour job limit.
 

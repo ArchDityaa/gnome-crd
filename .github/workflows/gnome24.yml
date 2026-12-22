@@ -9,9 +9,10 @@ name: GNOME 24.04
 #  meng-install apa pun di komputer sendiri.
 #
 #  VISIBILITAS REPO — PRIVATE DISARANKAN, PUBLIK DENGAN KONFIRMASI:
-#    Workflow ini menampilkan URL form otorisasi yang mengandung token di log
-#    dan Job Summary. Di repo publik, siapa pun bisa membacanya — orang lain
-#    bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi.
+#    Workflow ini menampilkan URL form otorisasi (token di fragmen #) dan
+#    kunci E2E di log dan Job Summary. Di repo publik, siapa pun bisa
+#    membacanya — orang lain bisa mendaftarkan desktop ini ke akun Google-nya
+#    dan membajak sesi.
 #    Karena itu:
 #      - Repo PRIVATE tetap jalur yang disarankan (aman).
 #      - Repo PUBLIK diizinkan HANYA setelah mencentang input "confirm_public"
@@ -28,12 +29,16 @@ name: GNOME 24.04
 #       Di repo PUBLIK: CRD_PIN non-default WAJIB.
 #    3. Tab Actions -> workflow ini -> Run workflow. Repo publik: centang
 #       input "confirm_public" terlebih dahulu.
-#    4. Tunggu ~20-40 menit. Setelah desktop siap, workflow menampilkan satu
-#       atau dua URL form otorisasi (Cloudflare QUIC/HTTP2) di log + Summary.
-#    5. Coba URL pertama; bila gagal, coba URL lainnya. Lalu buka
-#       https://remotedesktop.google.com/headless -> Begin -> Next ->
-#       Authorize, copy SELURUH perintah "Debian Linux", paste ke form,
-#       lalu submit. Kode dibuat SETELAH desktop siap, jadi tidak kedaluwarsa.
+#    4. Tunggu ~20-40 menit. Setelah desktop siap, workflow menampilkan URL
+#       form utama + cadangan (multi-provider: Cloudflare Named/Tailscale bila
+#       secret diisi, localhost.run, Pinggy, Cloudflare quick) beserta kunci
+#       E2E di log + Summary. URL baru diumumkan setelah DNS + HTTPS +
+#       /api/health ber-nonce lolos verifikasi.
+#    5. Buka URL yang tampil (cadangan bila utama gagal), salin kunci E2E dari
+#       log, lalu buka https://remotedesktop.google.com/headless -> Begin ->
+#       Next -> Authorize, copy SELURUH perintah "Debian Linux", paste ke form,
+#       masukkan kunci E2E, lalu submit. Kode dibuat SETELAH desktop siap, jadi
+#       tidak kedaluwarsa.
 #    6. Workflow langsung mendaftarkan device. Connect ke
 #       https://remotedesktop.google.com/access (device "gnome", user
 #       "runner").
@@ -46,7 +51,7 @@ on:
   workflow_dispatch:
     inputs:
       confirm_public:
-        description: "Jalankan di repo PUBLIK — saya paham risikonya (URL form bisa dibaca siapa pun, sesi bisa dibajak). Wajib: secret CRD_PIN non-default."
+        description: "Jalankan di repo PUBLIK — saya paham risikonya (URL form dan kunci E2E bisa dibaca siapa pun, sesi bisa dibajak). Wajib: secret CRD_PIN non-default."
         type: boolean
         default: false
 
@@ -72,7 +77,7 @@ jobs:
       - name: Wajib konfirmasi risiko mode publik
         if: ${{ !github.event.repository.private && inputs.confirm_public != true }}
         run: |
-          echo "::error title=Konfirmasi diperlukan::URL form otorisasi bertoken akan tampil di log publik. Centang 'confirm_public' saat Run workflow untuk menanggung risiko, atau pakai private copy (Use this template -> Private)."
+          echo "::error title=Konfirmasi diperlukan::URL form (token di fragmen #) dan kunci E2E akan tampil di log publik. Centang 'confirm_public' saat Run workflow untuk menanggung risiko, atau pakai private copy (Use this template -> Private)."
           exit 1
 
       # Himbauan mode publik: risiko sudah dikonfirmasi — cetak peringatan keras
@@ -80,14 +85,14 @@ jobs:
       - name: Himbauan mode publik (log + Job Summary)
         if: ${{ !github.event.repository.private }}
         run: |
-          echo "::warning title=MODE PUBLIK - RISIKO DITANGGUNG SENDIRI::URL form otorisasi di log/Job Summary repo publik bisa dibaca siapa pun dan dapat dipakai membajak sesi Anda. Gunakan CRD_PIN non-default; jangan bagikan URL form."
+          echo "::warning title=MODE PUBLIK - RISIKO DITANGGUNG SENDIRI::URL form (token di fragmen #) dan kunci E2E di log/Job Summary repo publik bisa dibaca siapa pun dan dapat dipakai membajak sesi Anda. Gunakan CRD_PIN non-default; jangan bagikan URL maupun kunci E2E."
           cat <<'EOF' >> "$GITHUB_STEP_SUMMARY"
           > [!CAUTION]
-          > **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL form otorisasi
-          > (ber-token) tampil di log dan Job Summary repo publik yang bisa
-          > dibaca **siapa pun**. Orang lain bisa mendaftarkan desktop ini ke
-          > akun Google-nya lebih dulu dan membajak sesi. Gunakan PIN
-          > non-default dan jangan bagikan URL form.
+          > **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL form (token di
+          > fragmen #) dan kunci E2E tampil di log dan Job Summary repo publik
+          > yang bisa dibaca **siapa pun**. Orang lain bisa mendaftarkan
+          > desktop ini ke akun Google-nya lebih dulu dan membajak sesi.
+          > Gunakan PIN non-default dan jangan bagikan URL maupun kunci E2E.
           >
           > **Wajib: secret `CRD_PIN` non-default** (PIN `123456` ditolak di
           > repo publik) — dibuat di Settings > Secrets and variables > Actions.
@@ -339,6 +344,7 @@ jobs:
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
           CLOUDFLARE_TUNNEL_HOSTNAME: ${{ secrets.CLOUDFLARE_TUNNEL_HOSTNAME }}
           TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+          CRD_TS_HOSTNAME: ${{ vars.CRD_TS_HOSTNAME }}
           CRD_TUNNEL_PROVIDERS: ${{ vars.CRD_TUNNEL_PROVIDERS }}
         run: bash "$GITHUB_WORKSPACE/scripts/gnome24/17-authorize-register-chrome-remote-desktop-web-ui.sh"
 

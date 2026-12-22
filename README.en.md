@@ -108,17 +108,24 @@ Want a stable URL that does not depend on random public tunnels? Add secrets
 under **Settings → Secrets and variables → Actions**:
 
 - **Cloudflare Named Tunnel:** `CLOUDFLARE_TUNNEL_TOKEN` and
-  `CLOUDFLARE_TUNNEL_HOSTNAME` (e.g. `crd.example.com`). Point the tunnel
-  ingress to `http://localhost:8787`; the workflow downloads `cloudflared` and
+  `CLOUDFLARE_TUNNEL_HOSTNAME` (e.g. `crd.example.com`). Create a
+  remote-managed tunnel in the Cloudflare dashboard with that public hostname
+  and a service ingress of `http://localhost:8787`, then copy the tunnel token.
+  Cloudflare manages the DNS record; the workflow downloads `cloudflared` and
   runs it with that token.
-- **Tailscale Funnel:** `TS_AUTHKEY`. The workflow installs Tailscale when the
-  secret is present, then the manager runs `tailscale up` + `tailscale funnel`
-  to the form port.
+- **Tailscale Funnel:** `TS_AUTHKEY`. Enable HTTPS and Funnel on the tailnet
+  (including the `funnel` node attribute in the ACL), then add the auth key.
+  The workflow installs Tailscale when the secret is present; the manager runs
+  `tailscale up` (`--authkey`, `--hostname`, no accept-routes/DNS) + `tailscale
+  funnel --bg 8787`. The default hostname is `crd-auth-NNNN`; set the repo
+  variable `CRD_TS_HOSTNAME` (hostname label, no domain) for a fixed name. The
+  verified URL is `https://<hostname>.<tailnet>.ts.net`.
 
 Optionally set the repo variable `CRD_TUNNEL_PROVIDERS` to choose/order
 providers, e.g. `owned,tailscale,localhost.run,pinggy,cloudflare` (`owned` is
 an alias for Cloudflare Named). Providers without secrets are skipped, and the
-default remains localhost.run, Pinggy, and Cloudflare quick.
+default remains localhost.run, Pinggy, and Cloudflare quick. Provider
+credentials are never printed to the manager log.
 
 ---
 
@@ -392,9 +399,10 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   work and push results elsewhere, because the VM is destroyed afterwards.
 - **Disposable instance.** Nothing persists between runs.
 - **Limited auth window.** After the desktop is ready, the web form accepts a
-  command for ~30 minutes (private repo) or ~15 minutes (public repo) only. If
-  it expires, the workflow fails and must be re-run (the `.deb` cache makes
-  re-runs faster).
+  command for ~30 minutes (private repo) or ~15 minutes (public repo) only. The
+  timer resets when the primary URL changes after a failover or tunnel restart,
+  so you can open the newly verified replacement URL. If it expires, the
+  workflow stops and must be re-run (the `.deb` cache makes re-runs faster).
 - **Public tunnels use multiple providers (localhost.run, Pinggy, Cloudflare
   quick; optional Cloudflare Named/Tailscale).** Every candidate is verified via
   DNS + HTTPS + nonce-checked `/api/health`; the primary is chosen by priority
@@ -480,8 +488,7 @@ Development guide: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── lib/
 │   │   ├── crd-tunnel.sh        # bash wrapper for tunnel-manager
 │   │   ├── tunnel-manager.py    # multi-provider orchestration + failover
-│   │   ├── tunnel_verify.py     # DNS + HTTPS + nonce health verification
-│   │   └── dns-probe.py         # Cloudflare DNS probe
+│   │   └── tunnel_verify.py     # DNS + HTTPS + nonce health verification
 │   └── safe-upgrade.sh          # session-safe upgrade helper
 ├── assets/
 │   ├── gnome24/                 # apt pins, dconf, .desktop, session, extension
@@ -527,7 +534,8 @@ yamllint .
 # shellcheck reads the repo rules from .shellcheckrc (SC2016/SC2034/SC2012
 # are intentional); -x follows sourced files.
 find scripts assets -name '*.sh' -print0 | xargs -0 shellcheck -x
-python3 -m py_compile scripts/crd-web-auth.py scripts/wayland/*.py
+python3 -m py_compile scripts/crd-web-auth.py scripts/lib/*.py scripts/wayland/*.py
+python3 -m unittest discover -s tests -v
 # actionlint: https://github.com/rhysd/actionlint
 actionlint -ignore SC2016 -ignore SC2034 -ignore SC2012 \
   -ignore 'label "ubuntu-26.04" is unknown'

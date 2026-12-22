@@ -17,9 +17,9 @@ PORT=8787
 TIMEOUT_MINUTES=30
 RUNNER_UID=$(id -u runner)
 
-# Mode publik: URL form (ber-token) terbaca siapa pun di log/Job Summary
-# publik, sehingga sesi bisa dibajak. Risiko sudah dikonfirmasi user lewat
-# input "confirm_public" di workflow. Mitigasi di sini:
+# Mode publik: URL form (token di fragmen #) dan kunci E2E terbaca siapa pun
+# di log/Job Summary publik, sehingga sesi bisa dibajak. Risiko sudah
+# dikonfirmasi user lewat input "confirm_public" di workflow. Mitigasi:
 #   - window otorisasi dipangkas 30 -> 15 menit,
 #   - PIN default ditolak (lihat cek CRD_PIN di bawah),
 #   - banner peringatan ekstra di log + Job Summary (announce_url).
@@ -41,8 +41,8 @@ if [ ! -f "$SERVER" ]; then
   exit 1
 fi
 
-# Mode publik: PIN default 123456 terlalu mudah ditebak bila URL form bocor.
-# Wajib secret CRD_PIN non-default sebelum server form dinyalakan.
+# Mode publik: PIN default 123456 terlalu mudah ditebak bila URL form dan
+# kunci E2E bocor. Wajib secret CRD_PIN non-default sebelum server dinyalakan.
 if [ "$REPO_PUBLIC" = "true" ]; then
   if [ -z "${CRD_PIN:-}" ] || [ "${CRD_PIN:-}" = "123456" ]; then
     fail "Mode publik menuntut CRD_PIN non-default"
@@ -297,7 +297,7 @@ else
   done
 
   if [ "$RESULT" != "success" ]; then
-    python3 "$SERVER" set-status failed \
+    python3 "$SERVER" set-status timeout \
       "Waktu tunggu ${TIMEOUT_MINUTES} menit habis. Jalankan ulang workflow." \
       --error "Tidak ada perintah valid yang diterima" || true
     fail "Tidak ada perintah dari form dalam ${TIMEOUT_MINUTES} menit · jalankan ulang workflow (cache .deb mempercepat re-run)"
