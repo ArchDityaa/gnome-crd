@@ -14,7 +14,5 @@ export CHROME_V="$(google-chrome --version 2>/dev/null || true)"
 # shellcheck disable=SC2155
 export CODE_V="$(code --version 2>/dev/null | head -n 1 || true)"
 # shellcheck disable=SC2155
-export OC_V="$(opencode --version 2>/dev/null || true)"
-# shellcheck disable=SC2155
 export CRD_V="$(dpkg-query -W -f='${Version}' chrome-remote-desktop 2>/dev/null || true)"
 python3 "$SCRIPT_DIR/publish-summary.py"

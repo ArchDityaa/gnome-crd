@@ -167,7 +167,6 @@ Chrome Remote Desktop versi terbaru tersedia.
 | **GNOME 26 Wayland (terverifikasi)** | GNOME Shell 50 headless di Ubuntu 26.04, virtual monitor 1280x720, video AV1/±60 fps, audio PipeWire, animasi aktif — [detail](docs/wayland-crd.md) |
 | **Google Chrome** | Bisa langsung dipakai login akun Google |
 | **VS Code** | `code` |
-| **OpenCode CLI + Desktop** | CLI di `/usr/local/bin/opencode`, plus app desktop |
 | **Chrome Remote Desktop** | Jalur akses utamanya |
 | **virt-manager + libvirt/QEMU** | Untuk menjalankan VM di dalamnya (nested). GNOME juga menyertakan GNOME Boxes |
 | **Catppuccin Macchiato + Mauve** | Theme GTK/Cinnamon Shell, ikon Papirus, kursor, font JetBrainsMono Nerd Font (workflow Cinnamon 26 & GNOME 24.04 — workflow Wayland BETA memakai tema default GNOME/Ubuntu dengan **dark mode otomatis**) |

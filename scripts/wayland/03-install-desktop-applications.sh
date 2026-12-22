@@ -21,10 +21,6 @@ sudo install -D -m 0644 "$REPO_ROOT/assets/wayland/apt/99-no-snap.pref" /etc/apt
 
 # Unduhan background (berjalan paralel dengan transaksi apt).
 mkdir -p /tmp/dl
-( RQ_SOFT=1 run_quiet "Unduh OpenCode Desktop" \
-    wget -q https://opencode.ai/download/stable/linux-x64-deb -O /tmp/dl/opencode-desktop.deb
-) > "$CI_LOG_DIR/bg-opencode.out" 2>&1 &
-BG_OPENCODE=$!
 ( RQ_SOFT=1 run_quiet "Unduh cloudflared" \
     curl -fsSL --retry 3 --retry-delay 2 -o /tmp/cloudflared \
     https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 \
@@ -73,11 +69,10 @@ run_quiet "Pasang GNOME, Chrome, VS Code & CRD (±2 GB)" \
     code \
     chrome-remote-desktop
 
-# Hasil unduhan background (kegagalan tidak fatal: OpenCode Desktop
-# diunduh ulang di step 04, cloudflared di step 10).
-wait "$BG_OPENCODE" || true
+# Hasil unduhan background (kegagalan tidak fatal: cloudflared
+# diunduh ulang di step otorisasi).
 wait "$BG_CLOUDFLARED" || true
-cat "$CI_LOG_DIR/bg-opencode.out" "$CI_LOG_DIR/bg-cloudflared.out" 2>/dev/null || true
+cat "$CI_LOG_DIR/bg-cloudflared.out" 2>/dev/null || true
 
 sudo rm -f /etc/apt/preferences.d/99-no-snap.pref /etc/apt/preferences.d/99-no-noto-heavy
 
