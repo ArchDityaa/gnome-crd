@@ -79,6 +79,8 @@ jobs:
         run: |
           python3 -m py_compile \
             scripts/crd-web-auth.py \
+            scripts/lib/tunnel_verify.py \
+            scripts/lib/tunnel-manager.py \
             scripts/wayland/brightness.py \
             scripts/wayland/proof-pipewire.py \
             scripts/wayland/publish-summary.py

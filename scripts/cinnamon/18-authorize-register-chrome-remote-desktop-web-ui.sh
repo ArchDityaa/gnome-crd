@@ -56,11 +56,16 @@ mkdir -p "$STATE_DIR"
 chmod 700 "$STATE_DIR"
 
 CRD_WEB_TOKEN="$(openssl rand -hex 16)"
+CRD_WEB_E2E_KEY="$(python3 -c 'import base64,secrets;print(base64.b32encode(secrets.token_bytes(10)).decode().rstrip("="))')"
 export CRD_WEB_STATE="$STATE_DIR"
 export CRD_WEB_PORT="$PORT"
 export CRD_WEB_TOKEN
+export CRD_WEB_E2E_KEY
+CRD_WEB_HEALTH_NONCE="$(openssl rand -hex 16)"
+export CRD_WEB_HEALTH_NONCE
 export CRD_WEB_PUBLIC="$REPO_PUBLIC"
 TOKEN="$CRD_WEB_TOKEN"
+E2E_KEY_DISPLAY="${CRD_WEB_E2E_KEY:0:4}-${CRD_WEB_E2E_KEY:4:4}-${CRD_WEB_E2E_KEY:8:4}-${CRD_WEB_E2E_KEY:12:4}"
 DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
 
 python3 "$SERVER" set-status waiting \
@@ -88,9 +93,6 @@ fi
 TUNNEL_RESTARTS=0
 crd_tunnel_init
 
-start_tunnel() {
-  crd_tunnel_start "${1:-}"
-}
 
 stop_process() {
   local pid="$1"
@@ -115,58 +117,63 @@ cleanup() {
 trap cleanup EXIT
 
 announce_url() {
-  local index
+  local index role provider latency
   crd_tunnel_prune_dead
   echo ""
   echo "=============================================================="
   echo -e "${C_GREEN}      [OK] FORM OTORISASI SIAP${C_NC}"
   echo "=============================================================="
   if [ "$REPO_PUBLIC" = "true" ]; then
-    echo -e "${C_RED}      [WARN] MODE PUBLIK: URL ini terbaca siapa pun di log/Summary.${C_NC}"
-    echo -e "${C_RED}      [WARN] Siapa pun bisa membajak sesi Anda. Jangan bagikan URL.${C_NC}"
+    echo -e "${C_RED}      [WARN] MODE PUBLIK: URL + kunci E2E terbaca siapa pun di log/Summary.${C_NC}"
+    echo -e "${C_RED}      [WARN] Siapa pun bisa membajak sesi Anda. Jangan bagikan URL/kunci.${C_NC}"
   fi
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
-    echo -e "      [INFO] URL tunnel $((index + 1)) : ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/"
-    if [ "${CRD_TUNNEL_HEALTHY[$index]}" != true ]; then
-      echo -e "      [WARN] DNS publik/HTTPS tunnel belum terverifikasi; coba buka setelah beberapa saat atau jalankan ulang workflow."
-    fi
+    role="cadangan"; [ "${CRD_TUNNEL_PRIMARY:-}" = "${CRD_TUNNEL_URLS[$index]}" ] && role="utama"
+    provider="${CRD_TUNNEL_PROVIDERS[$index]:-tunnel}"
+    latency="-"; [ -n "${CRD_TUNNEL_LATENCY[$index]:-}" ] && latency="${CRD_TUNNEL_LATENCY[$index]}"
+    echo -e "      [INFO] URL $role ($provider, ${latency} ms) : ${CRD_TUNNEL_URLS[$index]}/#${TOKEN}"
   done
+  echo -e "      [INFO] Kunci E2E : ${E2E_KEY_DISPLAY}"
   echo -e "      [INFO] Batas : ${TIMEOUT_MINUTES} menit"
   echo ""
   echo "      Langkah:"
-  echo "      1. Buka URL di atas (bisa dari HP / jaringan lain)."
-  echo "         URL baru ditampilkan setelah DNS publiknya siap; jika masih ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain."
-  echo "         Jika muncul Cloudflare 1033/502, tunggu ~15 detik lalu refresh (quick tunnel tanpa SLA)."
+  echo "      1. Buka URL di atas (token ada setelah # dan tidak dikirim ke tunnel)."
+  echo "         Salin Kunci E2E dari log ini; masukkan ke form sebelum submit."
+  echo "         Form juga menampilkan jalur cadangan yang sehat bila tersedia."
   echo "      2. Buka https://remotedesktop.google.com/headless di tab lain,"
   echo "         login, Begin -> Next -> Authorize."
-  echo "      3. Copy SELURUH perintah Debian Linux, paste ke form, submit."
+  echo "      3. Copy SELURUH perintah Debian Linux, paste ke form, masukkan kunci E2E, submit."
   echo "=============================================================="
   echo ""
   for index in "${!CRD_TUNNEL_URLS[@]}"; do
-    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/${TOKEN}/ lalu paste perintah Chrome Remote Desktop."
+    echo "::notice title=CRD Authorization::Buka ${CRD_TUNNEL_URLS[$index]}/#${TOKEN} (kunci E2E: ${E2E_KEY_DISPLAY}) lalu paste perintah Chrome Remote Desktop."
   done
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     if [ "$REPO_PUBLIC" = "true" ]; then
       {
         echo "> [!CAUTION]"
-        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL di bawah terbaca"
-        echo "> siapa pun di log/Job Summary publik. Orang lain bisa membajak"
-        echo "> sesi Anda. Jangan bagikan URL; tutup tab form setelah selesai."
+        echo "> **MODE PUBLIK — RISIKO DITANGGUNG SENDIRI.** URL dan kunci E2E di bawah"
+        echo "> terbaca siapa pun di log/Job Summary publik. Orang lain bisa membajak"
+        echo "> sesi Anda. Jangan bagikan URL/kunci; tutup tab form setelah selesai."
         echo ""
       } >> "$GITHUB_STEP_SUMMARY"
     fi
     {
       echo "## 🔐 Otorisasi Chrome Remote Desktop"
       echo ""
-      echo "Desktop sudah siap. Buka URL berikut lalu paste perintah dari"
-      echo "<https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
+      echo "Desktop sudah siap. Buka URL berikut, masukkan kunci E2E di form, lalu"
+      echo "paste perintah dari <https://remotedesktop.google.com/headless> (berlaku ±${TIMEOUT_MINUTES} menit):"
       echo ""
       for index in "${!CRD_TUNNEL_URLS[@]}"; do
-        echo "- **URL tunnel $((index + 1)):** <${CRD_TUNNEL_URLS[$index]}/${TOKEN}/>$( [ "${CRD_TUNNEL_HEALTHY[$index]}" = true ] || printf ' _(belum lolos pemeriksaan HTTPS; coba jika URL lain gagal)_' )"
+        role="cadangan"; [ "${CRD_TUNNEL_PRIMARY:-}" = "${CRD_TUNNEL_URLS[$index]}" ] && role="utama"
+        provider="${CRD_TUNNEL_PROVIDERS[$index]:-tunnel}"
+        latency="-"; [ -n "${CRD_TUNNEL_LATENCY[$index]:-}" ] && latency="${CRD_TUNNEL_LATENCY[$index]}"
+        echo "- **URL $role ($provider, ${latency} ms):** <${CRD_TUNNEL_URLS[$index]}/#${TOKEN}>"
       done
       echo ""
+      echo "**Kunci enkripsi E2E:** \`${E2E_KEY_DISPLAY}\` — masukkan di form sebelum submit."
       echo ""
-      echo "_URL ditampilkan setelah DNS publik Cloudflare menjawab. Jika muncul ERR_NAME_NOT_RESOLVED, coba jaringan/DNS lain (resolver Anda mungkin masih menyimpan cache NXDOMAIN)._"
+      echo "_Token ada di fragmen # URL (tidak dikirim ke tunnel) dan perintah dienkripsi E2E di browser sebelum dikirim._"
     } >> "$GITHUB_STEP_SUMMARY"
   fi
 }
@@ -209,21 +216,23 @@ register_command() {
 }
 
 RESULT=""
+ANNOUNCED_SIG=""
+ANNOUNCED_PRIMARY=""
 
 if ! crd_tunnel_ensure_public ""; then
-  echo -e "${C_RED}[FAIL] Tunnel publik tidak bisa dibuat.${C_NC}"
+  echo -e "${C_RED}[FAIL] Tunnel publik tidak lolos verifikasi.${C_NC}"
   crd_tunnel_print_logs
-
   python3 "$SERVER" set-status failed \
     "Tunnel publik gagal dibuat. Jalankan ulang workflow." \
-    --error "localhost.run dan cloudflared tidak menghasilkan URL publik" || true
-  echo -e "${C_RED}[FAIL] Tunnel tidak bisa dibuat.${C_NC}"
+    --error "Semua provider tunnel gagal dibuat/diverifikasi publik" || true
   exit 1
 else
   DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
   python3 "$SERVER" set-status waiting \
     "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
   announce_url
+  ANNOUNCED_SIG="$(crd_tunnel_signature)"
+  ANNOUNCED_PRIMARY="$(crd_tunnel_primary_url)"
 
   echo -e "${C_YELLOW}[INFO] Menunggu perintah dari form web (maks ${TIMEOUT_MINUTES} menit)...${C_NC}"
 
@@ -251,14 +260,34 @@ else
       fi
     fi
 
-    # Restart tunnel kalau cloudflared mati (URL publik akan berubah).
+    CURRENT_SIG="$(crd_tunnel_signature)"
+    CURRENT_PRIMARY="$(crd_tunnel_primary_url)"
+    if [ -n "$CURRENT_PRIMARY" ] && [ "$CURRENT_PRIMARY" != "$ANNOUNCED_PRIMARY" ]; then
+      if crd_tunnel_load; then
+        DEADLINE=$(( $(date +%s) + TIMEOUT_MINUTES * 60 ))
+        python3 "$SERVER" set-status waiting \
+          "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
+        ANNOUNCED_PRIMARY="$CURRENT_PRIMARY"
+        ANNOUNCED_SIG="$(crd_tunnel_signature)"
+        echo -e "${C_YELLOW}[WARN] Jalur utama tunnel berubah; URL baru diumumkan.${C_NC}"
+        announce_url
+      fi
+    elif [ -n "$CURRENT_SIG" ] && [ "$CURRENT_SIG" != "$ANNOUNCED_SIG" ]; then
+      if crd_tunnel_load; then
+        ANNOUNCED_SIG="$(crd_tunnel_signature)"
+        echo "  [INFO] Jalur tunnel publik diperbarui."
+        announce_url
+      fi
+    fi
+
+    # Restart tunnel manager kalau mati (URL publik akan berubah).
     if ! crd_tunnel_any_alive; then
       TUNNEL_RESTARTS=$((TUNNEL_RESTARTS + 1))
       echo -e "${C_YELLOW}[WARN] Tunnel berhenti. Restart ${TUNNEL_RESTARTS}/3...${C_NC}"
       if [ "$TUNNEL_RESTARTS" -gt 3 ] || ! crd_tunnel_ensure_public ""; then
         python3 "$SERVER" set-status failed \
           "Tunnel bermasalah. Jalankan ulang workflow." \
-          --error "cloudflared berhenti berulang kali" || true
+          --error "manager tunnel berhenti berulang kali" || true
         echo -e "${C_RED}[FAIL] Tunnel tidak bisa dipertahankan.${C_NC}"
         exit 1
       fi
@@ -266,6 +295,8 @@ else
       python3 "$SERVER" set-status waiting \
         "Menunggu perintah Chrome Remote Desktop..." --deadline "$DEADLINE" || true
       announce_url
+      ANNOUNCED_SIG="$(crd_tunnel_signature)"
+      ANNOUNCED_PRIMARY="$(crd_tunnel_primary_url)"
     fi
 
     sleep 2

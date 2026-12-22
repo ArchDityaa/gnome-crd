@@ -5,7 +5,7 @@ Dipakai oleh `.github/workflows/gnome24.yml` (STEP 17),
 `.github/workflows/cinnamon.yml` (STEP 17), dan
 `.github/workflows/gnome26-wayland-beta.yml` (STEP 14). Workflow menjalankan
 server ini di 127.0.0.1, lalu mengeksposnya
-lewat Cloudflare quick tunnel.
+lewat tunnel publik terverifikasi (localhost.run/Pinggy/Cloudflare/owned).
 User membuka URL publik, meng-*authorize* akun Google di halaman headless CRD,
 lalu mem-paste perintah `start-host` ke form. Perintah disimpan ke file dan
 diproses oleh workflow.
@@ -26,7 +26,10 @@ Mode pemakaian:
     python3 crd-web-auth.py get-state
 
 Environment:
-    CRD_WEB_TOKEN   token acak (wajib) - jadi bagian path URL
+    CRD_WEB_TOKEN   token acak (wajib) - dikirim lewat header X-CRD-Token
+                    (token ada di fragment # URL, tidak dikirim ke tunnel)
+    CRD_WEB_E2E_KEY kunci enkripsi E2E (wajib) - dikenal browser via log workflow
+    CRD_WEB_HEALTH_NONCE nonce health (disarankan; digenerate jika kosong)
     CRD_WEB_STATE   direktori state (default: /tmp/crd-web-auth)
     CRD_WEB_PORT    port lokal (default: 8787)
     CRD_WEB_BIND    alamat bind (default: 127.0.0.1)
@@ -40,17 +43,22 @@ Hanya memakai standard library Python 3 (tidak perlu pip/venv).
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import html
 import json
 import os
 import re
+import secrets
 import signal
+import subprocess
 import sys
 import threading
 import time
+from functools import lru_cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import urlsplit
 
 STATE_DIR = os.environ.get("CRD_WEB_STATE", "/tmp/crd-web-auth")
 TOKEN = os.environ.get("CRD_WEB_TOKEN", "")
@@ -59,6 +67,10 @@ BIND = os.environ.get("CRD_WEB_BIND", "127.0.0.1")
 DESKTOP_NAME = os.environ.get("CRD_WEB_DESKTOP", "GNOME")
 DEVICE_NAME = os.environ.get("CRD_WEB_DEVICE", "gnome")
 PUBLIC_MODE = os.environ.get("CRD_WEB_PUBLIC", "").strip().lower() == "true"
+E2E_KEY = os.environ.get("CRD_WEB_E2E_KEY", "")
+HEALTH_NONCE = os.environ.get("CRD_WEB_HEALTH_NONCE", "")
+E2E_SALT = b"crd-e2e-v1"
+E2E_ITERATIONS = 120000
 
 COMMAND_FILE = os.path.join(STATE_DIR, "command")
 PROCESSING_FILE = os.path.join(STATE_DIR, "command.processing")
@@ -222,6 +234,95 @@ def normalize_command(raw: str) -> tuple[str | None, str | None]:
         None,
     )
 
+
+
+def normalize_e2e_key(raw: str) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", raw or "").upper()
+
+
+@lru_cache(maxsize=4)
+def _derive_e2e_material(normalized_key: str) -> tuple[str, bytes]:
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", normalized_key.encode("ascii"), E2E_SALT, E2E_ITERATIONS, dklen=64
+    )
+    return derived[:32].hex(), derived[32:]
+
+
+def decrypt_e2e_payload(payload: object) -> tuple[str | None, str | None]:
+    """Dekripsi payload WebCrypto (PBKDF2-SHA256 + AES-CBC + HMAC-SHA256)."""
+    if not isinstance(payload, dict) or payload.get("v") != 1:
+        return None, "Format data terenkripsi tidak dikenal."
+    key = normalize_e2e_key(E2E_KEY)
+    if len(key) < 16:
+        return None, "Server belum dikonfigurasi dengan kunci E2E yang valid."
+    try:
+        iv = base64.b64decode(str(payload.get("iv", "")), validate=True)
+        ciphertext = base64.b64decode(str(payload.get("ct", "")), validate=True)
+        mac = base64.b64decode(str(payload.get("mac", "")), validate=True)
+    except (ValueError, TypeError):
+        return None, "Data terenkripsi rusak."
+    if len(iv) != 16 or len(mac) != 32 or not ciphertext or len(ciphertext) % 16:
+        return None, "Data terenkripsi rusak."
+    aes_hex, hmac_key = _derive_e2e_material(key)
+    expected = hmac.new(hmac_key, iv + ciphertext, hashlib.sha256).digest()
+    if not hmac.compare_digest(expected, mac):
+        return None, "Kunci E2E salah atau data rusak."
+    try:
+        proc = subprocess.run(
+            [
+                "openssl", "enc", "-d", "-aes-256-cbc", "-nosalt",
+                "-K", aes_hex, "-iv", iv.hex(),
+            ],
+            input=ciphertext,
+            capture_output=True,
+            timeout=5,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None, "Gagal mendekripsi data."
+    if proc.returncode != 0:
+        return None, "Gagal mendekripsi data."
+    try:
+        inner = json.loads(proc.stdout.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return None, "Isi data terenkripsi tidak valid."
+    if not isinstance(inner, dict) or inner.get("v") != 1 or not isinstance(inner.get("command"), str):
+        return None, "Isi data terenkripsi tidak valid."
+    return inner["command"], None
+
+
+def read_tunnels() -> list[dict]:
+    """Ambil ringkasan tunnel sehat dari tunnel-state.json (tanpa rahasia)."""
+    path = os.path.join(STATE_DIR, "tunnel-state.json")
+    try:
+        with open(path, encoding="utf-8") as handle:
+            data = json.load(handle)
+    except (OSError, ValueError):
+        return []
+    if not isinstance(data, dict):
+        return []
+    primary = data.get("primary") if isinstance(data.get("primary"), dict) else {}
+    primary_url = primary.get("url") if isinstance(primary.get("url"), str) else ""
+    tunnels: list[dict] = []
+    providers = data.get("providers")
+    if not isinstance(providers, list):
+        return []
+    for item in providers:
+        if not isinstance(item, dict) or not item.get("verified"):
+            continue
+        url = item.get("url")
+        name = item.get("name")
+        if not isinstance(url, str) or not url.startswith("https://") or not isinstance(name, str):
+            continue
+        latency = item.get("latency_ms")
+        tunnels.append({
+            "name": name,
+            "url": url.rstrip("/"),
+            "primary": url == primary_url,
+            "latency_ms": latency if isinstance(latency, int) else None,
+        })
+    tunnels.sort(key=lambda entry: (0 if entry["primary"] else 1, entry["name"]))
+    return tunnels[:6]
 
 PAGE_TEMPLATE = r"""<!doctype html>
 <html lang="id" data-theme="dark">
@@ -894,6 +995,28 @@ PAGE_TEMPLATE = r"""<!doctype html>
       transition-duration: .001ms !important;
     }
   }
+  .e2e-field { margin-top: 14px; }
+  .text-input {
+    width: 100%;
+    min-height: 42px;
+    padding: 10px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    background: var(--input);
+    color: var(--text);
+    letter-spacing: .08em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    text-transform: uppercase;
+  }
+  .text-input:focus { outline: 2px solid var(--mauve-soft); border-color: var(--mauve); }
+  .e2e-hint { margin: 6px 0 0; color: var(--subtext0); font-size: .72rem; line-height: 1.45; }
+  .tunnels { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--card-border); }
+  .tunnels h3 { margin: 0 0 8px; font-size: .82rem; }
+  .tunnel-list { display: flex; flex-direction: column; gap: 7px; }
+  .tunnel-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tunnel-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .tunnel-link { font-size: .78rem; font-weight: 700; overflow-wrap: anywhere; }
+  .tunnel-meta { color: var(--subtext0); font-size: .69rem; overflow-wrap: anywhere; }
 </style>
 </head>
 <body>
@@ -934,6 +1057,10 @@ PAGE_TEMPLATE = r"""<!doctype html>
       <strong data-i18n="public.title">MODE PUBLIK — risiko ditanggung sendiri.</strong>
       <span data-i18n="public.desc">URL form ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.</span>
     </span>
+  </div>
+  <div class="public-banner" id="token-missing" hidden role="alert">
+    <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
+    <span><strong data-i18n="token.missing">Token tidak ditemukan di URL.</strong></span>
   </div>
 
   <main id="main" class="grid">
@@ -1002,7 +1129,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
 
       <p class="privacy">
         <svg class="icon" aria-hidden="true"><use href="#i-shield"/></svg>
-        <span data-i18n="privacy">URL halaman ini mengandung token rahasia. Jangan dibagikan atau disimpan di tempat publik.</span>
+        <span data-i18n="privacy">Token ada di bagian # URL (tidak dikirim ke tunnel) dan perintah dienkripsi E2E di browser. Jangan bagikan URL/kunci ini.</span>
       </p>
     </div>
     <div class="column">
@@ -1034,6 +1161,11 @@ PAGE_TEMPLATE = r"""<!doctype html>
                 <span class="char-count" id="char-count">0 / 4096</span>
               </div>
             </div>
+            <div class="e2e-field">
+              <label class="field-label" for="e2e-key" data-i18n="e2e.label">Kunci enkripsi E2E</label>
+              <input class="text-input" id="e2e-key" name="e2e-key" type="text" inputmode="latin" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX" aria-describedby="e2e-hint">
+              <p class="e2e-hint" id="e2e-hint" data-i18n="e2e.hint">Salin dari log workflow (format XXXX-XXXX-XXXX-XXXX). Kunci ini tidak pernah dikirim ke tunnel.</p>
+            </div>
             <div class="checks" id="checks" hidden aria-live="polite"></div>
             <p class="validation-msg" id="validation-msg" role="alert" hidden></p>
             <div class="actions">
@@ -1054,6 +1186,11 @@ PAGE_TEMPLATE = r"""<!doctype html>
               <div class="progress" id="progress" hidden><span id="progress-bar"></span></div>
               <div class="status-meta"><span id="status-attempts"></span><span id="status-updated"></span></div>
             </div>
+          </section>
+
+          <section class="tunnels" id="tunnels" aria-labelledby="tunnels-title" hidden>
+            <h3 id="tunnels-title" data-i18n="tunnels.title">Jalur akses aktif</h3>
+            <div class="tunnel-list" id="tunnel-list"></div>
           </section>
         </div>
 
@@ -1115,8 +1252,9 @@ PAGE_TEMPLATE = r"""<!doctype html>
   var DESKTOP = __DESKTOP_JSON__;
   var DEVICE = __DEVICE_JSON__;
   var PUBLIC_MODE = __PUBLIC_MODE_JSON__;
-  var TOKEN = __TOKEN_JSON__;
-  var BASE = "/" + TOKEN;
+  var TOKEN = "";
+  try { TOKEN = decodeURIComponent((window.location.hash || "").replace(/^#/, "")); } catch (err) { TOKEN = ""; }
+  var BASE = "/api";
   var MAX_BYTES = 4096;
   var THEME_ORDER = ["auto", "light", "dark"];
 
@@ -1158,8 +1296,20 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.device": "Device tidak muncul? Tunggu status berhasil, refresh halaman Remote Access, lalu cek service chrome-remote-desktop@runner.",
       "help.pin": "PIN default adalah 123456, kecuali Anda mengatur secret CRD_PIN.",
       "public.title": "MODE PUBLIK — risiko ditanggung sendiri.",
-      "public.desc": "URL form ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.",
-      "privacy": "URL halaman ini mengandung token rahasia. Jangan dibagikan atau disimpan di tempat publik.",
+      "public.desc": "URL form dan kunci E2E ini terbaca siapa pun di log/Job Summary publik. Orang lain bisa mendaftarkan desktop ini ke akun Google-nya dan membajak sesi Anda. Jangan bagikan URL; tutup tab ini setelah selesai.",
+      "privacy": "Token ada di bagian # URL (tidak dikirim ke tunnel) dan perintah dienkripsi E2E di browser. Jangan bagikan URL/kunci ini.",
+      "token.missing": "Token tidak ditemukan di URL. Buka ulang URL lengkap yang berakhiran #token dari log workflow.",
+      "e2e.label": "Kunci enkripsi E2E",
+      "e2e.hint": "Salin dari log workflow (format XXXX-XXXX-XXXX-XXXX). Kunci ini tidak pernah dikirim ke tunnel.",
+      "validation.e2e": "Kunci E2E harus 16 karakter (format XXXX-XXXX-XXXX-XXXX).",
+      "form.checks.e2e": "Kunci E2E",
+      "tunnels.title": "Jalur akses aktif",
+      "tunnels.primary": "utama",
+      "tunnels.backup": "cadangan",
+      "tunnels.latency": "{ms} ms",
+      "tunnels.open": "Buka",
+      "toast.cryptoUnsupported": "Browser ini tidak mendukung WebCrypto. Gunakan browser modern.",
+      "toast.encryptFailed": "Gagal mengenkripsi perintah.",
       "form.title": "Perintah Chrome Remote Desktop",
       "form.subtitle": "Tempel perintah Debian Linux yang Anda salin dari halaman headless.",
       "form.label": "Perintah start-host",
@@ -1259,8 +1409,20 @@ PAGE_TEMPLATE = r"""<!doctype html>
       "help.device": "Device not showing up? Wait for success, refresh Remote Access, then check chrome-remote-desktop@runner.",
       "help.pin": "The default PIN is 123456 unless you configured the CRD_PIN secret.",
       "public.title": "PUBLIC MODE — at your own risk.",
-      "public.desc": "This form URL is readable by anyone in the public logs/Job Summary. Someone else could register this desktop to their Google account and hijack your session. Do not share the URL; close this tab when done.",
-      "privacy": "This page URL contains a secret token. Do not share it or save it in a public place.",
+      "public.desc": "This form URL and E2E key are readable by anyone in the public logs/Job Summary. Someone else could register this desktop to their Google account and hijack your session. Do not share the URL; close this tab when done.",
+      "privacy": "The token lives in the URL #fragment (not sent to the tunnel) and commands are end-to-end encrypted in the browser. Do not share the URL/key.",
+      "token.missing": "Token missing from the URL. Reopen the full URL ending with #token from the workflow log.",
+      "e2e.label": "E2E encryption key",
+      "e2e.hint": "Copy it from the workflow log (format XXXX-XXXX-XXXX-XXXX). This key is never sent to the tunnel.",
+      "validation.e2e": "The E2E key must be 16 characters (XXXX-XXXX-XXXX-XXXX).",
+      "form.checks.e2e": "E2E key",
+      "tunnels.title": "Active access routes",
+      "tunnels.primary": "primary",
+      "tunnels.backup": "backup",
+      "tunnels.latency": "{ms} ms",
+      "tunnels.open": "Open",
+      "toast.cryptoUnsupported": "This browser does not support WebCrypto. Use a modern browser.",
+      "toast.encryptFailed": "Failed to encrypt the command.",
       "form.title": "Chrome Remote Desktop command",
       "form.subtitle": "Paste the Debian Linux command you copied from the headless page.",
       "form.label": "start-host command",
@@ -1358,6 +1520,69 @@ PAGE_TEMPLATE = r"""<!doctype html>
   function byteLength(value) {
     try { return new TextEncoder().encode(value).length; }
     catch (err) { return unescape(encodeURIComponent(value)).length; }
+  }
+
+  function authHeaders(extra) {
+    var headers = { "X-CRD-Token": TOKEN };
+    if (extra) Object.keys(extra).forEach(function (key) { headers[key] = extra[key]; });
+    return headers;
+  }
+
+  function normalizeE2EKey(value) {
+    return String(value || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+  }
+
+  function validE2EKey(value) {
+    return /^[A-Z0-9]{16}$/.test(normalizeE2EKey(value));
+  }
+
+  function bytesToB64(bytes) {
+    var binary = "";
+    for (var i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  function encryptCommand(command, keyRaw) {
+    if (!window.crypto || !crypto.subtle) {
+      return Promise.reject(new Error(t("toast.cryptoUnsupported")));
+    }
+    var normalized = normalizeE2EKey(keyRaw);
+    var encoder = new TextEncoder();
+    return crypto.subtle.importKey("raw", encoder.encode(normalized), "PBKDF2", false, ["deriveBits"]).then(function (baseKey) {
+      return crypto.subtle.deriveBits({
+        name: "PBKDF2",
+        salt: encoder.encode("crd-e2e-v1"),
+        iterations: 120000,
+        hash: "SHA-256"
+      }, baseKey, 512);
+    }).then(function (bits) {
+      var material = new Uint8Array(bits);
+      return Promise.all([
+        crypto.subtle.importKey("raw", material.slice(0, 32), { name: "AES-CBC" }, false, ["encrypt"]),
+        crypto.subtle.importKey("raw", material.slice(32, 64), { name: "HMAC", hash: "SHA-256" }, false, ["sign"])
+      ]);
+    }).then(function (keys) {
+      var iv = crypto.getRandomValues(new Uint8Array(16));
+      var plaintext = encoder.encode(JSON.stringify({
+        v: 1,
+        command: command,
+        ts: Math.floor(Date.now() / 1000)
+      }));
+      return crypto.subtle.encrypt({ name: "AES-CBC", iv: iv }, keys[0], plaintext).then(function (cipherBuffer) {
+        var cipher = new Uint8Array(cipherBuffer);
+        var macData = new Uint8Array(iv.length + cipher.length);
+        macData.set(iv, 0);
+        macData.set(cipher, iv.length);
+        return crypto.subtle.sign("HMAC", keys[1], macData).then(function (macBuffer) {
+          return JSON.stringify({
+            v: 1,
+            iv: bytesToB64(iv),
+            ct: bytesToB64(cipher),
+            mac: bytesToB64(new Uint8Array(macBuffer))
+          });
+        });
+      });
+    });
   }
 
   function safeStore(key, value) {
@@ -1538,8 +1763,12 @@ PAGE_TEMPLATE = r"""<!doctype html>
   function updateChecks() {
     var field = $("#cmd");
     if (!field) return;
+    var keyField = $("#e2e-key");
     var raw = field.value;
     var check = validateCommand(raw);
+    var keyValue = keyField ? keyField.value : "";
+    var keyNorm = normalizeE2EKey(keyValue);
+    var e2eOk = validE2EKey(keyValue);
     var hasInput = !check.empty;
     var checks = $("#checks");
     var message = $("#validation-msg");
@@ -1555,7 +1784,8 @@ PAGE_TEMPLATE = r"""<!doctype html>
           ["form.checks.format", check.format],
           ["form.checks.code", check.code],
           ["form.checks.line", check.singleLine],
-          ["form.checks.size", check.size]
+          ["form.checks.size", check.size],
+          ["form.checks.e2e", e2eOk]
         ].forEach(function (item) {
           var chip = document.createElement("span");
           chip.className = "check";
@@ -1575,6 +1805,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
       else if (check.control) error = "validation.control";
       else if (!check.safe) error = "validation.forbidden";
     }
+    if (!error && keyNorm && !e2eOk) error = "validation.e2e";
     if (message) {
       if (ui.serverError && !ui.busy) {
         message.textContent = ui.serverError;
@@ -1588,7 +1819,8 @@ PAGE_TEMPLATE = r"""<!doctype html>
       }
     }
     field.setAttribute("aria-invalid", hasInput && !check.ok ? "true" : "false");
-    if (submit) submit.disabled = !check.ok || isLocked(ui.lastState) || ui.busy;
+    if (keyField) keyField.setAttribute("aria-invalid", keyNorm && !e2eOk ? "true" : "false");
+    if (submit) submit.disabled = !check.ok || !e2eOk || isLocked(ui.lastState) || ui.busy;
   }
 
   function setBusy(busy) {
@@ -1648,8 +1880,57 @@ PAGE_TEMPLATE = r"""<!doctype html>
     }
   }
 
+  function renderTunnels(tunnels) {
+    var section = $("#tunnels");
+    var list = $("#tunnel-list");
+    if (!section || !list) return;
+    list.replaceChildren();
+    var items = Array.isArray(tunnels) ? tunnels.filter(function (item) {
+      return item && typeof item.url === "string" && item.url.indexOf("https://") === 0;
+    }) : [];
+    if (!items.length) {
+      section.hidden = true;
+      return;
+    }
+    section.hidden = false;
+    items.forEach(function (item) {
+      var row = document.createElement("div");
+      row.className = "tunnel-row";
+      var badge = document.createElement("span");
+      badge.className = "badge";
+      badge.textContent = t(item.primary ? "tunnels.primary" : "tunnels.backup");
+      var body = document.createElement("div");
+      body.className = "tunnel-body";
+      var href = item.url.replace(/\/$/, "") + "/#" + encodeURIComponent(TOKEN);
+      var link = document.createElement("a");
+      link.className = "tunnel-link";
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noreferrer noopener";
+      link.textContent = item.name || item.url;
+      var meta = document.createElement("span");
+      meta.className = "tunnel-meta";
+      var parts = [item.url];
+      if (typeof item.latency_ms === "number") parts.push(t("tunnels.latency", { ms: item.latency_ms }));
+      meta.textContent = parts.join(" · ");
+      body.appendChild(link);
+      body.appendChild(meta);
+      var open = document.createElement("a");
+      open.className = "btn btn-ghost btn-xs";
+      open.href = href;
+      open.target = "_blank";
+      open.rel = "noreferrer noopener";
+      open.textContent = t("tunnels.open");
+      row.appendChild(badge);
+      row.appendChild(body);
+      row.appendChild(open);
+      list.appendChild(row);
+    });
+  }
+
   function renderStatus(data) {
     ui.lastStatus = data;
+    renderTunnels(data.tunnels);
     if (typeof data.server_time === "number") {
       ui.serverOffset = data.server_time - (Date.now() / 1000);
     } else {
@@ -1775,7 +2056,7 @@ PAGE_TEMPLATE = r"""<!doctype html>
     var timer = controller ? setTimeout(function () { controller.abort(); }, 8000) : 0;
     fetch(BASE + "/status", {
       cache: "no-store",
-      headers: { "Accept": "application/json" },
+      headers: authHeaders({ "Accept": "application/json" }),
       signal: controller ? controller.signal : undefined
     }).then(function (response) {
       if (!response.ok) throw new Error("HTTP " + response.status);
@@ -1808,18 +2089,25 @@ PAGE_TEMPLATE = r"""<!doctype html>
       field.focus();
       return;
     }
-    var body = new URLSearchParams();
-    body.set("command", field.value);
+    var keyField = $("#e2e-key");
+    var keyValue = keyField ? keyField.value : "";
+    if (!validE2EKey(keyValue)) {
+      updateChecks();
+      if (keyField) keyField.focus();
+      return;
+    }
     ui.serverError = "";
     setBusy(true);
     showTransientStatus("sending");
-    fetch(BASE + "/submit", {
-      method: "POST",
-      headers: {
-        "Accept": "application/json",
-        "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"
-      },
-      body: body.toString()
+    encryptCommand(field.value, keyValue).then(function (encryptedBody) {
+      return fetch(BASE + "/submit", {
+        method: "POST",
+        headers: authHeaders({
+          "Accept": "application/json",
+          "Content-Type": "application/json"
+        }),
+        body: encryptedBody
+      });
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (data) {
         if (!response.ok) throw new Error(data.error || ("HTTP " + response.status));
@@ -1841,7 +2129,12 @@ PAGE_TEMPLATE = r"""<!doctype html>
       showToast(t("status.queued.message"));
       schedulePoll(500);
     }).catch(function (err) {
-      ui.serverError = String((err && err.message) || err);
+      var rawMessage = String((err && err.message) || err);
+      if (rawMessage && rawMessage !== t("toast.cryptoUnsupported")) {
+        var isCrypto = rawMessage.indexOf("WebCrypto") !== -1 || rawMessage === t("toast.cryptoUnsupported");
+        if (isCrypto) rawMessage = t("toast.cryptoUnsupported");
+      }
+      ui.serverError = rawMessage;
       if (ui.lastStatus) renderStatus(ui.lastStatus);
       updateChecks();
       showToast(t("toast.submitFailed"));
@@ -1874,6 +2167,13 @@ PAGE_TEMPLATE = r"""<!doctype html>
           event.preventDefault();
           if (form) form.requestSubmit();
         }
+      });
+    }
+    var keyInput = $("#e2e-key");
+    if (keyInput) {
+      keyInput.addEventListener("input", function () {
+        ui.serverError = "";
+        updateChecks();
       });
     }
     if (pasteBtn) pasteBtn.addEventListener("click", pasteCommand);
@@ -1920,6 +2220,12 @@ PAGE_TEMPLATE = r"""<!doctype html>
     }
 
     setInterval(renderCountdown, 1000);
+    if (!TOKEN) {
+      var missing = $("#token-missing");
+      if (missing) missing.hidden = false;
+      setConnection(false);
+      return;
+    }
     poll();
   }
 
@@ -1948,7 +2254,6 @@ def _js_json(value: str) -> str:
 def _page() -> bytes:
     return (
         PAGE_TEMPLATE
-        .replace("__TOKEN_JSON__", _js_json(TOKEN))
         .replace("__DESKTOP_JSON__", _js_json(DESKTOP_NAME))
         .replace("__DEVICE_JSON__", _js_json(DEVICE_NAME))
         .replace("__PUBLIC_MODE_JSON__", "true" if PUBLIC_MODE else "false")
@@ -1979,16 +2284,17 @@ def _public_gate() -> str | None:
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "crd-web-auth/2.0"
+    server_version = "crd-web-auth/3.0"
     sys_version = ""
 
-    # ---- helpers ---------------------------------------------------------
     def _send(self, code: int, body: bytes, content_type: str) -> None:
         self.send_response(code)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Pragma", "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header(
             "Content-Security-Policy",
@@ -2006,39 +2312,42 @@ class Handler(BaseHTTPRequestHandler):
     def _not_found(self) -> None:
         self._send(404, b"Not found\n", "text/plain; charset=utf-8")
 
-    def _valid_token(self, parts: list[str]) -> bool:
-        return bool(TOKEN) and len(parts) >= 1 and hmac.compare_digest(parts[0], TOKEN)
+    def _valid_token(self) -> bool:
+        supplied = self.headers.get("X-CRD-Token", "")
+        return bool(TOKEN) and bool(supplied) and hmac.compare_digest(supplied, TOKEN)
 
     def log_message(self, fmt: str, *args: object) -> None:
-        # Jangan bocorkan token ke log workflow.
         message = fmt % args
         if TOKEN:
             message = message.replace(TOKEN, "<token>")
         sys.stderr.write("%s - %s\n" % (self.address_string(), message))
 
-    # ---- routes ----------------------------------------------------------
     def do_GET(self) -> None:  # noqa: N802 (nama wajib dari BaseHTTPRequestHandler)
-        parts = [p for p in urlsplit(self.path).path.split("/") if p]
-        if not self._valid_token(parts):
-            self._not_found()
-            return
-        if len(parts) == 1:
+        path = urlsplit(self.path).path
+        if path in ("/", "/index.html"):
             self._send(200, _page(), "text/html; charset=utf-8")
             return
-        if len(parts) == 2 and parts[1] == "status":
+        if path == "/api/health":
+            if not self._valid_token():
+                self._not_found()
+                return
+            self._json(200, {"ok": True, "nonce": HEALTH_NONCE})
+            return
+        if path == "/api/status":
+            if not self._valid_token():
+                self._not_found()
+                return
             status = read_status()
             status["server_time"] = _now()
+            status["tunnels"] = read_tunnels()
+            status["e2e_required"] = True
             self._json(200, status)
-            return
-        if len(parts) == 2 and parts[1] == "health":
-            self._send(200, b"ok\n", "text/plain; charset=utf-8")
             return
         self._not_found()
 
     def do_POST(self) -> None:  # noqa: N802
         global _SUBMIT_ACCEPTED
-        parts = [p for p in urlsplit(self.path).path.split("/") if p]
-        if not self._valid_token(parts) or len(parts) != 2 or parts[1] != "submit":
+        if urlsplit(self.path).path != "/api/submit" or not self._valid_token():
             self._not_found()
             return
 
@@ -2057,12 +2366,16 @@ class Handler(BaseHTTPRequestHandler):
 
         raw = self.rfile.read(length)
         try:
-            fields = parse_qs(raw.decode("utf-8"), keep_blank_values=True)
-        except UnicodeDecodeError:
-            self._json(400, {"ok": False, "error": "Encoding form tidak valid."})
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            self._json(400, {"ok": False, "error": "Format data tidak valid."})
             return
 
-        command, error = normalize_command((fields.get("command") or [""])[0])
+        decrypted, error = decrypt_e2e_payload(payload)
+        if error:
+            self._json(400, {"ok": False, "error": error})
+            return
+        command, error = normalize_command(decrypted or "")
         if error:
             self._json(400, {"ok": False, "error": error})
             return
@@ -2088,7 +2401,8 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write(command + "\n")
+            handle.write(command or "")
+            handle.write("\n")
 
         if PUBLIC_MODE:
             with _SUBMIT_LOCK:
@@ -2099,13 +2413,22 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def serve() -> None:
+    global HEALTH_NONCE
     if not TOKEN:
         sys.exit("CRD_WEB_TOKEN wajib diisi.")
+    if len(normalize_e2e_key(E2E_KEY)) < 16:
+        sys.exit("CRD_WEB_E2E_KEY wajib diisi (minimal 16 karakter alfanumerik).")
+    if not HEALTH_NONCE:
+        HEALTH_NONCE = secrets.token_hex(16)
     _ensure_state_dir()
+    try:
+        atomic_write_json(os.path.join(STATE_DIR, "health-nonce"), {"nonce": HEALTH_NONCE})
+    except OSError:
+        pass
     server = ThreadingHTTPServer((BIND, PORT), Handler)
     server.daemon_threads = True
     server.allow_reuse_address = True
-    print(f"crd-web-auth listening on http://{BIND}:{PORT}/<token>/", flush=True)
+    print(f"crd-web-auth listening on http://{BIND}:{PORT}/ (token via X-CRD-Token, E2E aktif)", flush=True)
 
     def _stop(_signum: int, _frame: object) -> None:
         # shutdown() memblokir sampai loop berhenti, jadi jangan dipanggil dari

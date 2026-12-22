@@ -4,14 +4,14 @@ Panduan lengkap untuk masalah yang paling sering muncul saat menjalankan
 **GNOME 24.04**, **Cinnamon 26**, atau **GNOME 26 + CRD (Wayland BETA)**
 (desktop + Chrome Remote Desktop).
 
-> **Jangan pernah paste** URL form (mengandung token), kode OAuth
-> (`--code=...`), atau PIN Anda ke issue/log publik. Cukup potongan log yang
-> relevan.
+> **Jangan pernah paste** URL form (mengandung token di fragmen `#`), kunci
+> E2E, kode OAuth (`--code=...`), atau PIN Anda ke issue/log publik. Cukup
+> potongan log yang relevan.
 >
-> **Repo private tetap disarankan.** Workflow menampilkan URL form bertoken di
-> log/Job Summary. Repo publik diizinkan hanya setelah konfirmasi risiko
-> (centang `confirm_public` saat *Run workflow*) — di repo publik URL terbaca
-> siapa pun dan risiko pembajakan sesi **Anda yang tanggung**.
+> **Repo private tetap disarankan.** Workflow menampilkan URL form, token, dan
+> kunci E2E di log/Job Summary. Repo publik diizinkan hanya setelah konfirmasi
+> risiko (centang `confirm_public` saat *Run workflow*) — di repo publik
+> semuanya terbaca siapa pun dan risiko pembajakan sesi **Anda yang tanggung**.
 
 ---
 
@@ -43,7 +43,7 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 
 ---
 
-## 2. URL form otorisasi tidak muncul / error Cloudflare
+## 2. URL form otorisasi tidak muncul / tunnel gagal
 
 **Gejala:**
 
@@ -56,33 +56,38 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 1. **Instalasi belum selesai.** Form baru dibuat setelah desktop siap
    (±20–40 menit). Tunggu step **Authorize & Register Chrome Remote Desktop
    (Web UI)** mulai berjalan.
-2. **Tunnel sedang disiapkan.** Workflow mencoba tunnel SSH **localhost.run**
-   lebih dulu (biasanya siap dalam hitungan detik). Jika gagal, ia beralih ke
-   **Cloudflare quick tunnel**; sejak Desember 2026 record DNS quick tunnel
-   Cloudflare bisa telat terbit beberapa menit, jadi workflow menunggu DNS
-   otoritatif Cloudflare menjawab lalu memeriksa HTTPS sebelum menampilkan URL.
-   URL yang muncul di log sudah siap dibuka. Jika terlanjur membuka URL lama dan
-   muncul `ERR_NAME_NOT_RESOLVED`, resolver Anda mungkin menyimpan cache
-   NXDOMAIN; tunggu beberapa menit atau coba jaringan/DNS lain.
-3. **Tunnel sedang warm-up.** Untuk error Cloudflare **1033/502**, tunggu
-   sekitar 15 detik lalu refresh.
-4. **Tunnel publik gagal dibuat.** Cari log:
+2. **Tunnel sedang disiapkan.** `tunnel-manager.py` menjalankan provider
+   secara paralel: Cloudflare Named/Tailscale bila secret diisi, lalu
+   localhost.run, Pinggy, dan Cloudflare quick. URL baru diumumkan setelah DNS,
+   HTTPS, dan `/api/health` ber-nonce lolos verifikasi (maks ±15 menit). URL
+   yang tampil di log sudah siap dibuka, dan URL cadangan tampil di form.
+   Jika terlanjur membuka URL lama dan muncul `ERR_NAME_NOT_RESOLVED`, resolver
+   Anda mungkin menyimpan cache NXDOMAIN; tunggu beberapa menit atau coba
+   jaringan/DNS lain.
+3. **Jalur utama sedang failover.** Coba URL cadangan yang tertera di
+   log/Job Summary atau pilih jalur cadangan di form. Manager memverifikasi
+   ulang dan mengumumkan URL utama baru saat berubah.
+4. **Semua provider gagal diverifikasi.** Cari log:
 
    ```
-   [FAIL] Tunnel publik tidak bisa dibuat.
+   [FAIL] Tunnel publik tidak lolos verifikasi.
    ```
 
-   Workflow mencoba localhost.run lalu Cloudflare QUIC/HTTP2. Kalau semuanya
-   gagal, jalankan ulang workflow (cache `.deb` dipakai lagi).
-5. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
-   URL publik akan **berubah**; URL baru dicetak di log dan Job Summary. Token
-   tetap sama, tetapi URL lama tidak bisa dipakai lagi.
+   Periksa `tunnel-manager.log` dan `tunnel-logs/*.log` untuk error tiap
+   provider; bila perlu jalankan ulang workflow (cache `.deb` dipakai lagi).
+   Di repo dengan secret milik sendiri, pastikan hostname/token Cloudflare atau
+   `TS_AUTHKEY` valid.
+5. **Tunnel manager mati di tengah jalan.** Workflow mencoba restart hingga 3
+   kali. URL publik akan **berubah**; URL baru yang sudah terverifikasi dicetak
+   di log dan Job Summary. Token dan kunci E2E tetap sama, tetapi URL lama
+   tidak bisa dipakai lagi.
 6. **Window otorisasi habis.** Workflow berhenti dan meninggalkan status
    `timeout`. Jalankan ulang workflow; cache membuat re-run lebih cepat.
 
-> URL form hanya berlaku selama window otorisasi (±30 menit repo private,
-> ±15 menit repo publik). Jangan menutup tab form sebelum registrasi
-> selesai; kalau tab tertutup, buka lagi URL yang sama selama window masih ada.
+> URL form, token, dan kunci E2E hanya berlaku selama window otorisasi (±30
+> menit repo private, ±15 menit repo publik). Jangan menutup tab form sebelum
+> registrasi selesai; kalau tab tertutup, buka lagi URL yang sama dan masukkan
+> kunci E2E selama window masih ada.
 
 > Form punya toggle bahasa **ID/EN** dan tema **Auto/Light/Dark** di header;
 > preferensi ini tersimpan di browser. Polling status dijeda saat tab
@@ -91,6 +96,12 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 > terpotong atau masih memuat metakarakter shell.
 
 ---
+
+## 2b. Form menolak submit: "Kunci E2E salah"
+
+Salin ulang kunci E2E format `XXXX-XXXX-XXXX-XXXX` dari log step otorisasi atau
+Job Summary. Kunci berbeda tiap run dan bukan token di URL. Pastikan tidak ada
+spasi/karakter salah; tombol submit baru aktif setelah kunci valid.
 
 ## 3. Registrasi CRD gagal / kode auth bermasalah
 
@@ -298,7 +309,7 @@ default:
 1. Buka tab **Actions** → klik run yang bermasalah.
 2. Klik job **build** → klik step yang gagal untuk expand log.
 3. Copy **potongan** log yang relevan. **Jangan** sertakan:
-   - URL form / token,
+   - URL form / token / kunci E2E,
    - kode OAuth (`--code=...`),
    - PIN.
 4. Buka issue dengan template **Bug report**.
@@ -316,7 +327,7 @@ Untuk workflow **GNOME 24.04**, **Cinnamon 26**, dan **Wayland BETA**:
 
 - Registrasi gagal karena kode auth → **tidak perlu re-run**; ambil kode baru
   dan submit lagi di form selama window otorisasi masih berjalan.
-- Window otorisasi habis atau tunnel gagal → baru lakukan re-run.
+- Window otorisasi habis atau semua tunnel gagal → baru lakukan re-run.
 
 > Workflow lama `gnome.yml` sudah dihapus dari repo.
 

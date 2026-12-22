@@ -253,20 +253,36 @@ jobs:
       #
       # Kode OAuth `--code=...` bersifat sekali pakai dan cepat kedaluwarsa,
       # sedangkan instalasi desktop memakan 20-40 menit. Karena itu setelah
-      # desktop siap, step ini membuka form web lokal lewat Cloudflare quick
-      # tunnel (tanpa akun) dan mencoba QUIC serta HTTP/2. Kode baru dibuat
-      # SETELAH URL muncul. Bila
+      # desktop siap, tunnel-manager menjalankan provider paralel (Cloudflare
+      # Named/Tailscale bila secret diisi, localhost.run, Pinggy, Cloudflare
+      # quick), memverifikasi lewat /api/health ber-nonce, dan mengumumkan
+      # URL utama + cadangan. Kode baru dibuat SETELAH URL muncul. Bila
       # registrasi gagal, kode baru dapat dikirim tanpa re-run.
       #
-      # Keamanan: URL memakai token acak 128-bit, form hanya menerima perintah
-      # `start-host` (allowlist karakter), bind ke 127.0.0.1, satu perintah
-      # diproses pada satu waktu. Jangan bagikan URL.
+      # Keamanan: token 128-bit ada di fragmen # URL (tidak dikirim ke tunnel)
+      # dan wajib header X-CRD-Token; perintah dienkripsi E2E di browser;
+      # form hanya menerima perintah `start-host`, bind ke 127.0.0.1, satu
+      # perintah diproses pada satu waktu. Jangan bagikan URL/kunci E2E.
       # ------------------------------------------------------------------
+      - name: Install Tailscale (opsional, jika secret TS_AUTHKEY diisi)
+        env:
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+        run: |
+          if [ -n "${TS_AUTHKEY:-}" ] && ! command -v tailscale >/dev/null 2>&1; then
+            curl -fsSL -o /tmp/tailscale-install.sh https://tailscale.com/install.sh
+            sudo sh /tmp/tailscale-install.sh
+            rm -f /tmp/tailscale-install.sh
+          fi
+
       - name: Authorize & Register Chrome Remote Desktop (Wayland BETA)
         env:
           # Kirim visibilitas repo ke script: mode publik memicu TTL token
           # lebih pendek, penolakan PIN default, dan banner tambahan.
           REPO_PUBLIC: ${{ !github.event.repository.private }}
+          CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
+          CLOUDFLARE_TUNNEL_HOSTNAME: ${{ secrets.CLOUDFLARE_TUNNEL_HOSTNAME }}
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
+          CRD_TUNNEL_PROVIDERS: ${{ vars.CRD_TUNNEL_PROVIDERS }}
         run: bash "$GITHUB_WORKSPACE/scripts/wayland/12-authorize-register-chrome-remote-desktop-wayland-beta.sh"
 
       # ------------------------------------------------------------------
