@@ -221,14 +221,14 @@ Bisa, jalankan workflow beberapa kali. Tapi perhatikan batas bersamaan akun
 GitHub dan pastikan sumber daya runner mencukupi. Setiap run adalah mesin
 terpisah.
 
-## Kenapa resolusi terkunci 1280x720?
+## Kenapa resolusi terkunci (1280x720 / 1024x768)?
 
-Semua workflow memakai resolusi `1280x720` (16:9). Varian X11 (GNOME 24.04 &
-Cinnamon 26) mendaftarkan mode ini lewat `xrandr`/RandR pada sesi CRD headless
-lalu menerapkannya, sehingga tetap konsisten saat shell di-reload. Workflow
-Wayland BETA memakai virtual monitor `1280x720` langsung di GNOME Shell. Rasio
-16:9 dipilih agar klien modern tidak perlu scaling dan beban encode lebih
-ringan. Ubah lewat **Settings → Displays** untuk kebutuhan sementara.
+Cinnamon 26 memakai resolusi `1024x768` (4:3, mengikuti lingkungan pengguna),
+sedangkan varian GNOME (24.04 & 26 Wayland) memakai `1280x720` (16:9). Varian
+X11 mendaftarkan mode ini lewat `xrandr`/RandR pada sesi CRD headless lalu
+menerapkannya, sehingga tetap konsisten saat shell di-reload. Workflow Wayland
+BETA memakai virtual monitor `1280x720` langsung di GNOME Shell. Ubah lewat
+**Settings → Displays** untuk kebutuhan sementara.
 
 ## Bagaimana memperbarui private copy saya dengan perbaikan terbaru?
 

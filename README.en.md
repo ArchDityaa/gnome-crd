@@ -452,7 +452,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 | GNOME 26 Wayland: no audio | Enable audio in the CRD client and check the volume; see [troubleshooting #16](docs/troubleshooting.md#16-audio-tidak-terdengar-di-wayland). |
 | Device not shown in Remote Access | Wait until the log shows `[OK] CHROME REMOTE DESKTOP READY`. If it's still missing, refresh the page and check `systemctl status chrome-remote-desktop@runner`. |
 | Session drops while updating packages | You used plain `apt upgrade`. Use `sudo safe-upgrade`. |
-| Odd resolution / small screen | All variants use `1280x720` (16:9): X11 registers the mode via `xrandr`/RandR, Wayland uses a `1280x720` virtual monitor. Adjust via *Settings → Displays*. |
+| Odd resolution / small screen | Cinnamon 26 uses `1024x768` (4:3, matching the user's environment); GNOME 24.04 & GNOME 26 Wayland use `1280x720` (16:9). X11 variants register the mode via `xrandr`/RandR, Wayland uses a virtual monitor. Adjust via *Settings → Displays*. |
 | `virt-manager`: libvirt "Permission denied" | Log out and back in to the desktop session, or run VMs via GNOME Boxes (GNOME variant). |
 | GNOME Boxes: **"No KVM!"** when creating a VM | Ubuntu 26.04 patches libvirt's default URI to `qemu:///system` (LP #2027838), while Boxes runs `virsh capabilities` without `-c`. The workflow writes `~/.config/libvirt/libvirt.conf` (`uri_default = "qemu:///session"`); see [troubleshooting #9](docs/troubleshooting.md#9-virt-manager--gnome-boxes-bermasalah). |
 | Cinnamon: black screen after connecting | Try the `cinnamon2d` fallback: change the `exec` line in `~/.chrome-remote-desktop-session` to `exec /usr/bin/cinnamon-session --session cinnamon2d`, then restart `chrome-remote-desktop@runner`. |

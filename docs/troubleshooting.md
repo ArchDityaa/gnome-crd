@@ -228,12 +228,14 @@ dari batas 6 jam yang sama.
 
 ## 8. Resolusi layar aneh / terlalu kecil
 
-Semua varian memakai resolusi **1280x720** (16:9). Varian X11 (GNOME 24.04 &
-Cinnamon 26) mendaftarkan mode lewat `xrandr`/RandR pada sesi CRD headless,
-sedangkan Wayland BETA memakai virtual monitor **1280x720**. Ubah sementara
-lewat **Settings → Displays**, atau sesuaikan nilai `WANT=` di
-`/usr/local/bin/set-resolution.sh` dan `1280x720` di
-`~/.chrome-remote-desktop-session` bila Anda ingin permanen.
+Cinnamon 26 memakai resolusi **1024x768** (4:3, mengikuti lingkungan pengguna),
+sedangkan GNOME 24.04 dan Wayland BETA memakai **1280x720** (16:9). Varian X11
+mendaftarkan mode lewat `xrandr`/RandR pada sesi CRD headless, sedangkan
+Wayland BETA memakai virtual monitor **1280x720**. Ubah sementara lewat
+**Settings → Displays**, atau sesuaikan nilai `WANT=` di
+`/usr/local/bin/set-resolution.sh` dan mode (`1024x768` untuk Cinnamon,
+`1280x720` untuk GNOME) di `~/.chrome-remote-desktop-session` bila Anda ingin
+permanen.
 
 ---
 

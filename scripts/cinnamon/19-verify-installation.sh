@@ -69,12 +69,12 @@ fi
 echo "[INFO] Jika software rendering membuat efek dimatikan, ini perilaku Cinnamon; slowdown tetap terpasang."
 echo "::endgroup::"
 
-echo "::group::[CHECK] display resolution setting (1280x720)"
-grep -n "1280x720" /home/runner/.chrome-remote-desktop-session || true
+echo "::group::[CHECK] display resolution setting (1024x768)"
+grep -n "1024x768" /home/runner/.chrome-remote-desktop-session || true
 grep -n "WANT=" /usr/local/bin/set-resolution.sh || true
-if grep -q "1280x720" /home/runner/.chrome-remote-desktop-session &&
-   grep -q "WANT=1280x720" /usr/local/bin/set-resolution.sh; then
-  echo -e "${C_GREEN}[OK] target resolusi 1280x720 (mode didaftarkan lewat RandR, tahan reload shell).${C_NC}"
+if grep -q "1024x768" /home/runner/.chrome-remote-desktop-session &&
+   grep -q "WANT=1024x768" /usr/local/bin/set-resolution.sh; then
+  echo -e "${C_GREEN}[OK] target resolusi 1024x768 (mode didaftarkan lewat RandR, tahan reload shell).${C_NC}"
 else
   echo "[WARN] target resolusi tidak konsisten."
 fi
