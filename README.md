@@ -173,10 +173,11 @@ Chrome Remote Desktop versi terbaru tersedia.
 | **safe-upgrade** | Pengganti `apt upgrade` yang tidak memutus sesi |
 
 Plus: timezone **WIB (Asia/Jakarta)**, screensaver & lock dimatikan. Workflow
-Cinnamon 26 **dan** GNOME 24.04 memakai wallpaper Catppuccin, tema lengkap, dan
-shortcut Safe Upgrade di Desktop. Hanya `GNOME 26 + CRD (Wayland BETA)` yang
-sengaja **vanilla** — default GNOME/Ubuntu: tanpa tema pihak ketiga, tanpa
-shortcut di Desktop (kosong), dengan **dark mode otomatis**
+Cinnamon 26 memakai wallpaper Catppuccin + tema lengkap dengan **Desktop bersih
+tanpa shortcut aplikasi**; GNOME 24.04 memakai wallpaper Catppuccin, tema
+lengkap, dan shortcut Safe Upgrade di Desktop. Hanya `GNOME 26 + CRD (Wayland
+BETA)` yang sengaja **vanilla** — default GNOME/Ubuntu: tanpa tema pihak ketiga,
+Desktop kosong tanpa shortcut, dengan **dark mode otomatis**
 (`color-scheme='prefer-dark'` + `gtk-theme='Yaru-dark'` untuk app legacy GTK3).
 Wallpaper dan tampilan Ubuntu (Yaru + Ubuntu Sans) di-set **eksplisit lewat
 dconf** dengan varian gelap `ubuntu-wallpaper-d.png`; ini perlu karena CRD
@@ -191,7 +192,7 @@ tidak dipakai.
 | Desktop | GNOME (sesi `ubuntu`, X11) | Cinnamon 6.4 (sesi `cinnamon`, X11) |
 | Device CRD | `gnome` | `cinnamon` |
 | File manager | Nautilus | Nemo |
-| Catatan | Animasi dipaksa hidup lewat ekstensi | Animasi bisa off saat software rendering (llvmpipe); saat aktif, animasi diperlambat 2x via `CINNAMON_SLOWDOWN_FACTOR=2` |
+| Catatan | Animasi dipaksa hidup lewat ekstensi | Animasi bisa off saat software rendering (llvmpipe); saat aktif, animasi diperlambat 2x via `CINNAMON_SLOWDOWN_FACTOR=2`; Desktop bersih tanpa shortcut aplikasi |
 
 ### GNOME 26 Wayland (terverifikasi)
 
@@ -366,8 +367,8 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
   sudo safe-upgrade
   ```
 
-  Ada juga shortcut **Safe Upgrade** di Desktop (workflow GNOME 24.04 &
-  Cinnamon 26 — Wayland BETA sengaja tanpa shortcut). **Jangan** pakai
+  Shortcut **Safe Upgrade** di Desktop hanya ada di workflow GNOME 24.04;
+  Cinnamon 26 dan Wayland BETA sengaja bersih tanpa shortcut. **Jangan** pakai
   `sudo apt upgrade -y` polos — itu bisa me-restart Chrome Remote Desktop dan
   memutus sesi Anda.
 - **Menjalankan VM (KVM):** `virt-manager` (kedua varian), atau **GNOME Boxes**

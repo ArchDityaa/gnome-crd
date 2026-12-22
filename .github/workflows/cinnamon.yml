@@ -251,15 +251,17 @@ jobs:
       # ============================================================
       # INSTALL SAFE-UPGRADE HELPER
       # Pengganti `sudo apt upgrade` manual yang memutus sesi CRD.
+      # Tanpa shortcut Desktop (Desktop Cinnamon harus bersih).
       # ============================================================
       - name: Install Safe Upgrade Helper
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/13-install-safe-upgrade-helper.sh"
 
       # ============================================================
-      # CREATE DESKTOP SHORTCUTS
+      # ENSURE CLEAN DESKTOP (NO APP SHORTCUTS)
+      # Home Desktop Cinnamon harus kosong/bersih tanpa shortcut aplikasi.
       # ============================================================
-      - name: Create Desktop Shortcuts
-        run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/14-create-desktop-shortcuts.sh"
+      - name: Ensure Clean Desktop
+        run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/14-ensure-clean-desktop.sh"
 
       # ============================================================
       # SET WALLPAPER (BLACK UNICAT / CATPPUCCIN)

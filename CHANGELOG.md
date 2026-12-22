@@ -78,6 +78,13 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Changed
 
+- **Desktop Cinnamon 26 kini bersih tanpa shortcut aplikasi.**
+  Pemasangan shortcut di `13-install-safe-upgrade-helper.sh` dan step
+  `Create Desktop Shortcuts` dihapus; step diganti `Ensure Clean Desktop`
+  (`scripts/cinnamon/14-ensure-clean-desktop.sh`) yang mengosongkan
+  `/home/runner/Desktop`, aset `assets/cinnamon/desktop/*.desktop` dihapus,
+  dan verifikasi instalasi memastikan Desktop kosong. Helper `safe-upgrade`
+  tetap terpasang lewat CLI/MOTD; aplikasi tetap tersedia lewat menu/favorites.
 - **Instalasi OpenCode CLI dan Desktop dihapus dari semua varian.** Workflow
   GNOME 24.04, Cinnamon 26, dan GNOME 26 Wayland BETA tidak lagi mengunduh atau
   memasang OpenCode, tidak membuat shortcut desktopnya, dan tidak
@@ -164,7 +171,8 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 - `.github/workflows/cinnamon.yml` — varian **Cinnamon 26** di runner
   `ubuntu-26.04`: Cinnamon 6.4 X11 + Muffin + Nemo (tanpa lightdm/slick-greeter),
   sesi CRD `cinnamon-session`, screensaver/lock off, Catppuccin (GTK + Cinnamon
-  shell), Nemo/Terminal shortcuts, device CRD `cinnamon`, dan keep-alive 6 jam.
+  shell), Desktop bersih tanpa shortcut aplikasi, device CRD `cinnamon`, dan
+  keep-alive 6 jam.
 - `scripts/crd-web-auth.py` — server form otorisasi Chrome Remote Desktop
   berbasis Python stdlib. URL memakai token acak 128-bit, server hanya bind ke
   `127.0.0.1`, perintah divalidasi ketat, status ditampilkan live, dan hanya

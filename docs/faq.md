@@ -256,7 +256,7 @@ tersimpan sehingga run berikutnya (dan re-run) jauh lebih cepat.
   Catppuccin + wallpaper + shortcut Safe Upgrade di Desktop.
 - **`cinnamon.yml` (Cinnamon 26)** — runner `ubuntu-26.04`, Cinnamon 6.4 X11 +
   Nemo + Muffin, form otorisasi web yang sama, device `cinnamon`, tema
-  Catppuccin + wallpaper + shortcut di Desktop.
+  Catppuccin + wallpaper, Desktop bersih tanpa shortcut aplikasi.
 - **`gnome26-wayland-beta.yml` (GNOME 26 + CRD, Wayland BETA)** — eksperimental,
   runner `ubuntu-26.04`, GNOME Shell Wayland headless, desktop **vanilla**
   (tanpa tema/shortcut, wallpaper default), virtual monitor 1280x720.
@@ -290,8 +290,8 @@ di dalam sesi dan meneruskan portnya lewat tunnel. Di luar cakupan repo ini.
 
 `apt upgrade` memicu needrestart yang me-restart `chrome-remote-desktop@runner`
 dan/atau `gnome-shell`/`cinnamon`. Gunakan `sudo safe-upgrade` (sudah dipasang;
-di workflow GNOME 24.04 & Cinnamon 26 juga ada shortcut di Desktop) yang
-mencegah restart otomatis.
+shortcut Desktop hanya ada di workflow GNOME 24.04, Cinnamon 26 & Wayland BETA
+bersih tanpa shortcut) yang mencegah restart otomatis.
 
 ## Apakah GNOME 26 Wayland benar-benar bisa diakses lewat Chrome Remote Desktop?
 

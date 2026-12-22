@@ -21,11 +21,8 @@ sudo cp "$GITHUB_WORKSPACE/scripts/safe-upgrade.sh" /usr/local/bin/safe-upgrade
 sudo chmod +x /usr/local/bin/safe-upgrade || true
 sudo ln -sf /usr/local/bin/safe-upgrade /usr/bin/safe-upgrade || true
 
-# Shortcut Desktop + MOTD warning agar user tidak `apt upgrade` polos.
-sudo install -D -m 0755 -o runner -g runner "$REPO_ROOT/assets/cinnamon/desktop/SafeUpgrade.desktop" /home/runner/Desktop/SafeUpgrade.desktop
-sudo chmod +x /home/runner/Desktop/SafeUpgrade.desktop || true
-sudo chown runner:runner /home/runner/Desktop/SafeUpgrade.desktop || true
-
+# Tanpa shortcut Desktop (Cinnamon: Desktop bersih tanpa shortcut aplikasi);
+# MOTD warning agar user tidak `apt upgrade` polos.
 echo 'JANGAN jalankan `sudo apt upgrade -y` polos di sesi CRD (memutus koneksi). Pakai: safe-upgrade' \
   | sudo tee /etc/motd > /dev/null || true
 

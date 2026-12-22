@@ -113,7 +113,20 @@ echo "::group::[CHECK] safe-upgrade helper"
 which safe-upgrade || true
 ls -l /usr/local/bin/safe-upgrade || true
 safe-upgrade --help || true
-ls -l /home/runner/Desktop/SafeUpgrade.desktop || true
+echo "::endgroup::"
+
+echo "::group::[CHECK] Desktop bersih (tanpa shortcut/ikon aplikasi)"
+if [ -d /home/runner/Desktop ] && [ -z "$(ls -A /home/runner/Desktop 2>/dev/null)" ]; then
+  echo -e "${C_GREEN}[OK] Desktop kosong — tidak ada shortcut aplikasi.${C_NC}"
+else
+  echo "[WARN] Desktop masih berisi file/shortcut:"
+  ls -la /home/runner/Desktop || true
+fi
+echo "--- ikon bawaan Nemo (harus false) ---"
+for key in home-icon-visible computer-icon-visible trash-icon-visible network-icon-visible volumes-visible; do
+  printf '%s: ' "$key"
+  sudo -u runner dbus-run-session -- gsettings get org.nemo.desktop "$key" 2>/dev/null || true
+done
 echo "::endgroup::"
 
 echo "::group::[CHECK] Google Chrome"

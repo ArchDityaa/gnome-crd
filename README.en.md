@@ -171,10 +171,11 @@ Chrome Remote Desktop package dependencies.
 | **safe-upgrade** | A drop-in replacement for `apt upgrade` that won't kill your session |
 
 Plus: timezone **Asia/Jakarta (WIB)**, screensaver & lock disabled. The
-Cinnamon 26 **and** GNOME 24.04 workflows ship the Catppuccin wallpaper, full
-theme, and a Safe Upgrade desktop shortcut. Only `GNOME 26 + CRD (Wayland
-BETA)` is intentionally **vanilla** — default GNOME/Ubuntu: no third-party
-themes, an empty desktop (no shortcuts), with **automatic dark mode**
+Cinnamon 26 workflow ships the Catppuccin wallpaper and full theme with a
+**clean Desktop (no application shortcuts)**; GNOME 24.04 ships the Catppuccin
+wallpaper, full theme, and a Safe Upgrade desktop shortcut. Only `GNOME 26 + CRD
+(Wayland BETA)` is intentionally **vanilla** — default GNOME/Ubuntu: no
+third-party themes, an empty desktop (no shortcuts), with **automatic dark mode**
 (`color-scheme='prefer-dark'` + `gtk-theme='Yaru-dark'` for legacy GTK3 apps).
 The Ubuntu wallpaper and look (Yaru + Ubuntu Sans) are set **explicitly via
 dconf** with the dark variant `ubuntu-wallpaper-d.png`; this is required because
@@ -189,7 +190,7 @@ overrides never apply.
 | Desktop | GNOME (`ubuntu` session, X11) | Cinnamon 6.4 (`cinnamon` session, X11) |
 | CRD device | `gnome` | `cinnamon` |
 | File manager | Nautilus | Nemo |
-| Note | Animations forced on via an extension | Animations may stay off under software rendering (llvmpipe); when active, animations are slowed 2x via `CINNAMON_SLOWDOWN_FACTOR=2` |
+| Note | Animations forced on via an extension | Animations may stay off under software rendering (llvmpipe); when active, animations are slowed 2x via `CINNAMON_SLOWDOWN_FACTOR=2`; clean Desktop with no application shortcuts |
 
 ### GNOME 26 Wayland (verified)
 
@@ -364,10 +365,10 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   sudo safe-upgrade
   ```
 
-  There is also a **Safe Upgrade** shortcut on the Desktop (GNOME 24.04 &
-  Cinnamon 26 workflows — Wayland BETA intentionally has none). **Do not** run
-  plain `sudo apt upgrade -y` — it can restart Chrome Remote Desktop and drop
-  your session.
+  A **Safe Upgrade** shortcut on the Desktop is only included in the GNOME
+  24.04 workflow; Cinnamon 26 and Wayland BETA intentionally keep the Desktop
+  clean with no shortcuts. **Do not** run plain `sudo apt upgrade -y` — it can
+  restart Chrome Remote Desktop and drop your session.
 - **Run VMs (KVM):** use `virt-manager` (both variants), or **GNOME Boxes** on
   GNOME. x86 runners have KVM, so VMs run with hardware acceleration.
 - **Theme:** Catppuccin Macchiato (Mauve) is already active on the GNOME 24.04
