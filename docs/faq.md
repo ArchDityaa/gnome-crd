@@ -143,25 +143,28 @@ Re-run baru diperlukan kalau:
 - tunnel Cloudflare gagal dibuat,
 - atau workflow sudah berhenti.
 
-## Apa itu form web dan Cloudflare quick tunnel? Perlu akun Cloudflare?
+## Apa itu form web dan tunnel localhost.run / Cloudflare?
 
 Form web adalah halaman kecil yang dijalankan workflow di dalam runner
-(`127.0.0.1`) dan diekspos lewat **Cloudflare quick tunnel**. Fungsinya supaya
+(`127.0.0.1`) dan diekspos lewat tunnel SSH **localhost.run**. Fungsinya supaya
 Anda bisa mengirim perintah CRD dari HP/jaringan lain setelah desktop siap.
 
-**Tidak perlu akun Cloudflare.** Quick tunnel membuat URL acak
-`https://....trycloudflare.com` tanpa login. Konsekuensinya tidak ada SLA;
-sejak Desember 2026 record DNS quick tunnel bisa telat terbit beberapa menit.
-Workflow menunggu nameserver otoritatif Cloudflare (`kevin`/`marjory.ns.cloudflare.com`)
-menjawab, lalu memeriksa HTTPS lewat IP tersebut, sebelum menampilkan URL — dan
-sengaja tidak bertanya ke resolver sistem agar NXDOMAIN dini tidak ter-cache.
-URL juga bisa berubah kalau tunnel restart.
+**Tidak perlu akun.** Tunnel utama localhost.run membuat URL acak
+`https://....app.lhr.life` lewat SSH dan langsung bisa dibuka dalam hitungan
+detik. Jika localhost.run gagal dari runner, workflow beralih ke **Cloudflare
+quick tunnel** (`https://....trycloudflare.com`). Sejak Desember 2026 record DNS
+quick tunnel Cloudflare bisa telat terbit beberapa menit; untuk fallback itu
+workflow menunggu nameserver otoritatif Cloudflare
+(`kevin`/`marjory.ns.cloudflare.com`) menjawab, lalu memeriksa HTTPS lewat IP
+tersebut, sebelum menampilkan URL — dan sengaja tidak bertanya ke resolver
+sistem agar NXDOMAIN dini tidak ter-cache. Keduanya layanan pihak ketiga tanpa
+SLA, dan URL bisa berubah kalau tunnel restart.
 
 ## Apakah form web aman? Siapa yang bisa submit?
 
 URL form mengandung **token acak 128-bit**. Tanpa token, server mengembalikan
 404. Server hanya mendengarkan di `127.0.0.1`; satu-satunya jalan masuk adalah
-tunnel Cloudflare. Perintah yang masuk juga divalidasi ketat (harus
+tunnel pihak ketiga. Perintah yang masuk juga divalidasi ketat (harus
 `start-host`, tidak boleh mengandung metakarakter shell). Validasi yang sama
 dijalankan di browser sebagai peringatan awal, tetapi server tetap menjadi
 penentu akhir. Perintah dan kode OAuth tidak disimpan di `localStorage`; hanya

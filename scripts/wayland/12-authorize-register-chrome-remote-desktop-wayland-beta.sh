@@ -202,12 +202,12 @@ register_command() {
 RESULT=""
 
 if ! crd_tunnel_ensure_public ""; then
-  fail "Cloudflare quick tunnel tidak dapat dibuat"
+  fail "Tunnel publik tidak dapat dibuat"
   crd_tunnel_print_logs
 
   python3 "$SERVER" set-status failed \
-    "Tunnel gagal dibuat. Jalankan ulang workflow." \
-    --error "cloudflared tidak menghasilkan URL publik" || true
+    "Tunnel publik gagal dibuat. Jalankan ulang workflow." \
+    --error "localhost.run dan cloudflared tidak menghasilkan URL publik" || true
   fail "Tunnel tidak dapat dibuat"
   exit 1
 else

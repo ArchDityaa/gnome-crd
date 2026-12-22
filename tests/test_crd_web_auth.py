@@ -294,6 +294,42 @@ fi
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("rc=1 healthy=false", result.stdout)
 
+    def test_ensure_public_prefers_localhost_run_tunnel(self) -> None:
+        ssh = self.bin_dir / "ssh"
+        ssh.write_text(
+            """#!/usr/bin/env bash
+echo "https://abc123.app.lhr.life tunneled with tls termination"
+exec sleep 30
+"""
+        )
+        ssh.chmod(0o755)
+        result = self.run_helper(
+            'crd_tunnel_ensure_public "" && printf "url=%s healthy=%s\\n" '
+            '"${CRD_TUNNEL_URLS[0]}" "${CRD_TUNNEL_HEALTHY[0]}"',
+            MOCK_HEALTH="success",
+            CRD_TUNNEL_LHR_READY_TIMEOUT="5",
+            CRD_TUNNEL_DNS_INTERVAL="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("url=https://abc123.app.lhr.life healthy=true", result.stdout)
+        self.assertIn("localhost.run", result.stdout)
+
+    def test_ensure_public_falls_back_to_cloudflare_when_ssh_fails(self) -> None:
+        ssh = self.bin_dir / "ssh"
+        ssh.write_text("#!/usr/bin/env bash\nexit 1\n")
+        ssh.chmod(0o755)
+        probe = self.root / "dns-probe.py"
+        probe.write_text("raise SystemExit(1)\n")
+        result = self.run_helper(
+            'crd_tunnel_ensure_public "" && printf "url=%s\\n" "${CRD_TUNNEL_URLS[0]}"',
+            CRD_TUNNEL_PROBE_SCRIPT=str(probe),
+            CRD_TUNNEL_DNS_TIMEOUT="1",
+            CRD_TUNNEL_DNS_INTERVAL="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("url=https://quic.trycloudflare.com", result.stdout)
+        self.assertIn("beralih ke Cloudflare", result.stdout)
+
     def test_fails_when_no_tunnel_connection_is_registered(self) -> None:
         result = self.run_helper("crd_tunnel_start", CLOUDFLARED_MODE="fail")
         self.assertNotEqual(result.returncode, 0)

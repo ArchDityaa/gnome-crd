@@ -211,12 +211,12 @@ register_command() {
 RESULT=""
 
 if ! crd_tunnel_ensure_public ""; then
-  echo -e "${C_RED}[FAIL] Cloudflare quick tunnel tidak bisa dibuat.${C_NC}"
+  echo -e "${C_RED}[FAIL] Tunnel publik tidak bisa dibuat.${C_NC}"
   crd_tunnel_print_logs
 
   python3 "$SERVER" set-status failed \
-    "Tunnel gagal dibuat. Jalankan ulang workflow." \
-    --error "cloudflared tidak menghasilkan URL publik" || true
+    "Tunnel publik gagal dibuat. Jalankan ulang workflow." \
+    --error "localhost.run dan cloudflared tidak menghasilkan URL publik" || true
   echo -e "${C_RED}[FAIL] Tunnel tidak bisa dibuat.${C_NC}"
   exit 1
 else

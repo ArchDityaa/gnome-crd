@@ -56,23 +56,24 @@ workflows → Save**. Lalu refresh tab Actions; workflow akan muncul.
 1. **Instalasi belum selesai.** Form baru dibuat setelah desktop siap
    (±20–40 menit). Tunggu step **Authorize & Register Chrome Remote Desktop
    (Web UI)** mulai berjalan.
-2. **DNS quick tunnel belum tersebar.** Sejak Desember 2026 Cloudflare
-   menerbitkan record DNS quick tunnel dengan delay (bisa beberapa menit).
-   Workflow menunggu DNS otoritatif Cloudflare menjawab lalu memeriksa HTTPS
-   sebelum menampilkan URL, jadi URL yang muncul di log sudah siap dibuka.
-   Jika terlanjur membuka URL lama dan muncul `ERR_NAME_NOT_RESOLVED`, resolver
-   Anda mungkin menyimpan cache NXDOMAIN; tunggu beberapa menit, coba jaringan/
-   DNS lain, atau nonaktifkan VPN/DNS filtering. Quick tunnel tidak memiliki SLA.
+2. **Tunnel sedang disiapkan.** Workflow mencoba tunnel SSH **localhost.run**
+   lebih dulu (biasanya siap dalam hitungan detik). Jika gagal, ia beralih ke
+   **Cloudflare quick tunnel**; sejak Desember 2026 record DNS quick tunnel
+   Cloudflare bisa telat terbit beberapa menit, jadi workflow menunggu DNS
+   otoritatif Cloudflare menjawab lalu memeriksa HTTPS sebelum menampilkan URL.
+   URL yang muncul di log sudah siap dibuka. Jika terlanjur membuka URL lama dan
+   muncul `ERR_NAME_NOT_RESOLVED`, resolver Anda mungkin menyimpan cache
+   NXDOMAIN; tunggu beberapa menit atau coba jaringan/DNS lain.
 3. **Tunnel sedang warm-up.** Untuk error Cloudflare **1033/502**, tunggu
    sekitar 15 detik lalu refresh.
-4. **Cloudflare gagal dibuat.** Cari log:
+4. **Tunnel publik gagal dibuat.** Cari log:
 
    ```
-   [FAIL] Tunnel tidak bisa dibuat.
+   [FAIL] Tunnel publik tidak bisa dibuat.
    ```
 
-   Workflow akan mencoba QUIC lalu HTTP/2. Kalau keduanya gagal, jalankan ulang
-   workflow (cache `.deb` dipakai lagi).
+   Workflow mencoba localhost.run lalu Cloudflare QUIC/HTTP2. Kalau semuanya
+   gagal, jalankan ulang workflow (cache `.deb` dipakai lagi).
 5. **Tunnel mati di tengah jalan.** Workflow mencoba restart hingga 3 kali.
    URL publik akan **berubah**; URL baru dicetak di log dan Job Summary. Token
    tetap sama, tetapi URL lama tidak bisa dipakai lagi.

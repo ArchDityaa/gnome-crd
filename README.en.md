@@ -63,14 +63,15 @@ Connect from your browser via Chrome Remote Desktop — nothing to install local
 ## Repo visibility: private recommended, public at your own risk
 
 When the desktop is ready, the workflow exposes a Chrome Remote Desktop
-authorization form through Cloudflare quick tunnels. If available, it prints up
-the workflow waits until the tunnel hostname is actually published in
-Cloudflare's authoritative DNS (then checks HTTPS) before printing the URL,
-because quick tunnel names can take several minutes to become reachable. If QUIC
-fails it falls back to HTTP/2; both still use Cloudflare and are not independent
-tunnel providers. The form URL contains a **random
-128-bit token** that acts as a temporary credential. Anyone who opens that URL
-can submit a registration command to your desktop.
+authorization form through a **localhost.run** SSH tunnel
+(`https://<random>.app.lhr.life`) whose URL is reachable within seconds. If
+localhost.run fails from the runner, it falls back to a **Cloudflare quick
+tunnel** and waits until the hostname is published in Cloudflare's
+authoritative DNS (which can take several minutes since December 2026) and
+passes an HTTPS check before printing the URL. Both are third-party tunnel
+providers. The form URL contains a **random 128-bit token** that acts as a
+temporary credential. Anyone who opens that URL can submit a registration
+command to your desktop.
 
 The URL is intentionally printed to the **Actions log** and **Job Summary** so
 you can open it. On a public repo, both are readable by anyone — including that
@@ -370,12 +371,12 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
   command for ~30 minutes (private repo) or ~15 minutes (public repo) only. If
   it expires, the workflow fails and must be re-run (the `.deb` cache makes
   re-runs faster).
-- **Cloudflare quick tunnels have no SLA.** URLs are random and their public
-  DNS record can take several minutes to appear. The workflow waits for
-  Cloudflare's authoritative DNS to answer and HTTPS to pass before printing the
-  URL (up to ~15 minutes; after that the URL is still shown with a warning). If
-  the tunnel dies, the workflow restarts it up to 3 times and prints the new,
-  ready URL.
+- **Public tunnels use third-party services (localhost.run / Cloudflare).** The
+  primary localhost.run tunnel gives a random `*.app.lhr.life` URL that works
+  immediately; if it fails, the Cloudflare quick tunnel fallback waits for
+  authoritative DNS and HTTPS before printing the URL (up to ~15 minutes; after
+  that the URL is still shown with a warning). There is no SLA. If the tunnel
+  dies, the workflow restarts it up to 3 times and prints the new, ready URL.
 - **Use within GitHub Actions ToS.** GitHub permits Actions for *production,
   testing, deployment, or publication* of software. This repo is intended for
   **experiments and tool testing**; don't use it as general-purpose hosting or
