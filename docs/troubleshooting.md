@@ -360,10 +360,18 @@ Kalau masih hitam, cek log CRD:
 journalctl -u chrome-remote-desktop@runner -n 100 --no-pager
 ```
 
-**Animasi tidak berjalan.** Ini normal. Cinnamon 6.4 menonaktifkan animasi saat
-mendeteksi software rendering (llvmpipe), dan tidak menyediakan override seperti
-`global.force_animations` di GNOME Shell. Setting `enable-animations` dan
-`desktop-effects` tetap `true`, tetapi efek bisa di-skip oleh Cinnamon.
+**Animasi tidak berjalan.** Bisa terjadi karena Cinnamon 6.4 menonaktifkan
+animasi saat mendeteksi software rendering (llvmpipe); Cinnamon tidak punya
+override `global.force_animations` seperti GNOME Shell. Setting
+`enable-animations` dan `desktop-effects` tetap `true`, tetapi efek bisa
+di-skip oleh Cinnamon. Saat animasi aktif, workflow memperlambatnya 2x lewat
+`CINNAMON_SLOWDOWN_FACTOR=2`; cek dengan:
+
+```bash
+cat /etc/environment.d/99-cinnamon-animation-slow.conf
+grep CINNAMON_SLOWDOWN_FACTOR ~/.chrome-remote-desktop-session
+# dari dalam sesi Cinnamon: St.Settings.get().slow_down_factor harus 2
+```
 
 **Tidak ada layar login / lightdm.** Memang disengaja: workflow memasang Cinnamon
 tanpa `cinnamon-core`/`lightdm`/`slick-greeter`, karena CRD memanggil

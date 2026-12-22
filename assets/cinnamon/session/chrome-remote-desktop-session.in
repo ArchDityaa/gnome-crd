@@ -8,6 +8,8 @@ export XDG_RUNTIME_DIR=/run/user/@RUNNER_UID@
 export LIBGL_ALWAYS_SOFTWARE=1
 export GDK_BACKEND=x11
 export NO_AT_BRIDGE=1
+# Perlambat semua animasi Cinnamon 2x (durasi easing/Tweener menjadi 2x lebih lama)
+export CINNAMON_SLOWDOWN_FACTOR=2
 
 # Cinnamon memakai Muffin (fork Mutter). Muffin 6.4 tidak mengenal
 # MUTTER_DEBUG_FORCE_SOFTWARE_RENDER, jadi software rendering

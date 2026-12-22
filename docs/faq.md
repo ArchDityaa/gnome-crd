@@ -264,10 +264,13 @@ tersimpan sehingga run berikutnya (dan re-run) jauh lebih cepat.
 
 ## Kenapa animasi Cinnamon tidak muncul di sesi CRD?
 
-Cinnamon 6.4 mematikan animasi/efek saat mendeteksi **software rendering**
+Cinnamon 6.4 bisa mematikan animasi/efek saat mendeteksi **software rendering**
 (llvmpipe di runner GitHub tanpa GPU). Berbeda dari GNOME Shell, Cinnamon tidak
-punya override `global.force_animations`, jadi ini perilaku normal. Desktop tetap
-berfungsi; hanya transisi yang tidak dianimasikan.
+punya override `global.force_animations`, jadi bila efek dimatikan itu perilaku
+normal. Workflow tetap menyetel `CINNAMON_SLOWDOWN_FACTOR=2`
+(`St.Settings.slow_down_factor=2`) sehingga saat animasi aktif, seluruh easing
+St dan timeline Tweener berjalan **2x lebih lambat dan halus** (jendela, menu,
+workspace, overview).
 
 ## Layar Cinnamon hitam setelah connect, apa yang harus dilakukan?
 

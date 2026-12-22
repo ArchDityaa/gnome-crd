@@ -43,15 +43,30 @@ sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.screensave
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.session idle-delay || true
 echo "::endgroup::"
 
-echo "::group::[CHECK] Cinnamon effects (software rendering caveat)"
+echo "::group::[CHECK] Cinnamon effects + animation slowdown (2x)"
 echo "--- enable-animations (runner) ---"
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.interface enable-animations || true
 echo "--- desktop-effects (runner) ---"
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon desktop-effects || true
-# Cinnamon 6.4 mematikan animasi saat deteksi software rendering
-# (llvmpipe di runner CRD). Tidak ada override setara
-# global.force_animations milik GNOME Shell; ini expected.
-echo "[INFO] Animasi bisa tetap off di sesi CRD karena llvmpipe/software rendering."
+echo "--- CINNAMON_SLOWDOWN_FACTOR (system) ---"
+sudo cat /etc/environment.d/99-cinnamon-animation-slow.conf 2>/dev/null || true
+echo "--- CINNAMON_SLOWDOWN_FACTOR (user) ---"
+sudo -u runner cat /home/runner/.config/environment.d/99-cinnamon-animation-slow.conf 2>/dev/null || true
+echo "--- CINNAMON_SLOWDOWN_FACTOR (session) ---"
+grep -n 'CINNAMON_SLOWDOWN_FACTOR' /home/runner/.chrome-remote-desktop-session || true
+echo "--- cinnamon wrapper ---"
+ls -l /usr/local/bin/cinnamon || true
+if sudo grep -q '^CINNAMON_SLOWDOWN_FACTOR=2$' /etc/environment.d/99-cinnamon-animation-slow.conf 2>/dev/null &&
+   sudo grep -q '^CINNAMON_SLOWDOWN_FACTOR=2$' /home/runner/.config/environment.d/99-cinnamon-animation-slow.conf 2>/dev/null &&
+   grep -q '^export CINNAMON_SLOWDOWN_FACTOR=2$' /home/runner/.chrome-remote-desktop-session 2>/dev/null &&
+   grep -q 'CINNAMON_SLOWDOWN_FACTOR' /usr/local/bin/cinnamon 2>/dev/null; then
+  echo -e "${C_GREEN}[OK] Animasi Cinnamon diperlambat 2x (CINNAMON_SLOWDOWN_FACTOR=2 -> St.Settings.slow_down_factor=2).${C_NC}"
+else
+  echo "[WARN] Konfigurasi slowdown animasi Cinnamon belum lengkap."
+fi
+# Cinnamon 6.4 dapat mematikan efek saat deteksi software rendering
+# (llvmpipe di runner CRD); slowdown 2x tetap berlaku saat animasi aktif.
+echo "[INFO] Jika software rendering membuat efek dimatikan, ini perilaku Cinnamon; slowdown tetap terpasang."
 echo "::endgroup::"
 
 echo "::group::[CHECK] display resolution setting (1280x720)"

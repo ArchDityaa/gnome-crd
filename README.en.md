@@ -189,7 +189,7 @@ overrides never apply.
 | Desktop | GNOME (`ubuntu` session, X11) | Cinnamon 6.4 (`cinnamon` session, X11) |
 | CRD device | `gnome` | `cinnamon` |
 | File manager | Nautilus | Nemo |
-| Note | Animations forced on via an extension | Animations may stay off because Cinnamon disables effects under software rendering (llvmpipe) |
+| Note | Animations forced on via an extension | Animations may stay off under software rendering (llvmpipe); when active, animations are slowed 2x via `CINNAMON_SLOWDOWN_FACTOR=2` |
 
 ### GNOME 26 Wayland (verified)
 
@@ -455,7 +455,7 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 | `virt-manager`: libvirt "Permission denied" | Log out and back in to the desktop session, or run VMs via GNOME Boxes (GNOME variant). |
 | GNOME Boxes: **"No KVM!"** when creating a VM | Ubuntu 26.04 patches libvirt's default URI to `qemu:///system` (LP #2027838), while Boxes runs `virsh capabilities` without `-c`. The workflow writes `~/.config/libvirt/libvirt.conf` (`uri_default = "qemu:///session"`); see [troubleshooting #9](docs/troubleshooting.md#9-virt-manager--gnome-boxes-bermasalah). |
 | Cinnamon: black screen after connecting | Try the `cinnamon2d` fallback: change the `exec` line in `~/.chrome-remote-desktop-session` to `exec /usr/bin/cinnamon-session --session cinnamon2d`, then restart `chrome-remote-desktop@runner`. |
-| Cinnamon: animations don't run | Expected in the CRD session: Cinnamon 6.4 disables effects when it detects software rendering (llvmpipe). There is no `force_animations` override like GNOME Shell has. |
+| Cinnamon: animations don't run | This can happen when Cinnamon detects software rendering (llvmpipe) and disables effects. When animations are active, the workflow slows them 2x via `CINNAMON_SLOWDOWN_FACTOR=2`. |
 | `Cannot access KVM` | KVM is available on x86 runners. Check `ls -l /dev/kvm`; if it exists but still fails, open an issue with the run log. |
 
 Full guide: [`docs/troubleshooting.md`](docs/troubleshooting.md) ·

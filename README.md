@@ -191,7 +191,7 @@ tidak dipakai.
 | Desktop | GNOME (sesi `ubuntu`, X11) | Cinnamon 6.4 (sesi `cinnamon`, X11) |
 | Device CRD | `gnome` | `cinnamon` |
 | File manager | Nautilus | Nemo |
-| Catatan | Animasi dipaksa hidup lewat ekstensi | Animasi bisa tetap off karena Cinnamon mematikan efek saat software rendering (llvmpipe) |
+| Catatan | Animasi dipaksa hidup lewat ekstensi | Animasi bisa off saat software rendering (llvmpipe); saat aktif, animasi diperlambat 2x via `CINNAMON_SLOWDOWN_FACTOR=2` |
 
 ### GNOME 26 Wayland (terverifikasi)
 
@@ -463,7 +463,7 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 | `virt-manager`: "Permission denied" pada libvirt | Log-out lalu log-in ulang di sesi desktop, atau jalankan VM lewat GNOME Boxes (varian GNOME). |
 | GNOME Boxes: **"No KVM!"** saat membuat VM | Ubuntu 26.04 mem-patch default URI libvirt ke `qemu:///system` (LP #2027838), sedangkan Boxes memanggil `virsh capabilities` tanpa `-c`. Workflow menulis `~/.config/libvirt/libvirt.conf` (`uri_default = "qemu:///session"`); lihat [troubleshooting #9](docs/troubleshooting.md#9-virt-manager--gnome-boxes-bermasalah). |
 | Cinnamon: layar hitam setelah connect | Coba fallback `cinnamon2d`: ubah baris `exec` di `~/.chrome-remote-desktop-session` menjadi `exec /usr/bin/cinnamon-session --session cinnamon2d`, lalu restart `chrome-remote-desktop@runner`. |
-| Cinnamon: animasi tidak jalan | Normal pada sesi CRD: Cinnamon 6.4 mematikan efek saat mendeteksi software rendering (llvmpipe). Tidak ada override seperti `force_animations` di GNOME Shell. |
+| Cinnamon: animasi tidak jalan | Bisa terjadi saat Cinnamon mendeteksi software rendering (llvmpipe) dan mematikan efek. Saat animasi aktif, workflow memperlambatnya 2x lewat `CINNAMON_SLOWDOWN_FACTOR=2`. |
 | `Cannot access KVM` | KVM tersedia di runner x86. Cek `ls -l /dev/kvm`; jika ada tapi tetap gagal, tulis issue dengan log run. |
 
 Panduan lengkap: [`docs/troubleshooting.md`](docs/troubleshooting.md) ·

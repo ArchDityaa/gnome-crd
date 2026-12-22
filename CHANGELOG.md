@@ -7,6 +7,15 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Added
 
+- **Animasi Cinnamon 26 diperlambat 2x (`CINNAMON_SLOWDOWN_FACTOR=2`).**
+  Workflow Cinnamon menulis environment slowdown system/user
+  (`/etc/environment.d/99-cinnamon-animation-slow.conf`, `/etc/environment`,
+  `~/.config/environment.d/`), mengekspornya di sesi CRD, dan memasang wrapper
+  `/usr/local/bin/cinnamon` agar restart Cinnamon tetap membawa faktor yang
+  sama. Cinnamon membaca variabel ini di `environment.js` untuk menyetel
+  `St.Settings.slow_down_factor`, sehingga semua easing St dan timeline Tweener
+  (jendela, menu, workspace, overview) berjalan 2x lebih lambat dan halus saat
+  animasi aktif. Verifikasi instalasi ikut mengecek konfigurasi ini.
 - **Form otorisasi CRD: token pindah ke fragmen URL, enkripsi E2E di browser,
   dan tunneling multi-provider dengan failover otomatis.**
   - `scripts/lib/tunnel-manager.py` menjalankan provider secara paralel:

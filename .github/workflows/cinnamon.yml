@@ -238,10 +238,12 @@ jobs:
       # Catatan penting: Cinnamon 6.4 (js/ui/main.js) menetapkan
       #   software_rendering = !backend.is_rendering_hardware_accelerated()
       #   animations_enabled = !software_rendering && desktop-effects-workspace
-      # sehingga di CRD/llvmpipe (tanpa GPU) animasi tetap dimatikan walau
+      # sehingga di CRD/llvmpipe (tanpa GPU) animasi bisa dimatikan walau
       # enable-animations=true. Cinnamon TIDAK punya global.force_animations
       # seperti GNOME, jadi jangan pasang ekstensi force-animations di sini.
-      # Preferensi tetap diset agar benar saat GPU tersedia.
+      # Saat animasi aktif, CINNAMON_SLOWDOWN_FACTOR=2 (environment.js ->
+      # St.Settings.slow_down_factor) memperlambat semua easing/Tweener 2x.
+      # Preferensi tetap diset agar benar saat GPU/animasi tersedia.
       # ============================================================
       - name: Configure Cinnamon Effects and Favorites
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/12-configure-cinnamon-effects-and-favorites.sh"
