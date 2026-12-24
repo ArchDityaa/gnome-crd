@@ -4,6 +4,8 @@ idle-delay=uint32 0
 lock-enabled=false
 idle-activation-enabled=false
 lock-delay=uint32 0
+[org/cinnamon/desktop/keybindings]
+screensaver=@as []
 [org/cinnamon/settings-daemon/plugins/power]
 sleep-inactive-ac-type='nothing'
 sleep-inactive-battery-type='nothing'
