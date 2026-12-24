@@ -25,6 +25,20 @@ grep -r "Xsession\|lightdm" /home/runner/.chrome-remote-desktop-session && echo 
 grep -q "exec /usr/bin/gnome-session --session=" /home/runner/.chrome-remote-desktop-session || { echo "[FAIL] exec line tidak sesuai harapan!"; exit 1; }
 echo "::endgroup::"
 
+echo "::group::[CHECK] Chrome Remote Desktop binary + libxtst6"
+dpkg-query -W -f='${Package} ${Version}\n' chrome-remote-desktop libxtst6 2>/dev/null || true
+for required in \
+  /opt/google/chrome-remote-desktop/chrome-remote-desktop \
+  /opt/google/chrome-remote-desktop/start-host; do
+  if [ -x "$required" ]; then
+    echo "[OK] $required executable"
+  else
+    echo "[FAIL] $required tidak ada/tidak executable!"
+    exit 1
+  fi
+done
+echo "::endgroup::"
+
 echo "::group::[CHECK] screensaver/lock disabled"
 cat /etc/dconf/db/local.d/99-crd-no-lock || true
 echo "::endgroup::"

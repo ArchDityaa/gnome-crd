@@ -361,5 +361,15 @@ jobs:
       # ============================================================
       # KEEP ALIVE
       # ============================================================
+      # Monitor loop (heartbeat tiap 5 menit, sisa waktu dihitung dari
+      # JOB_START_EPOCH agar tidak menabrak timeout job 360 menit):
+      #   1. Restart chrome-remote-desktop@runner yang mati (rate-limited).
+      #   2. Deteksi sesi Cinnamon mati (proses `cinnamon` atau
+      #      `cinnamon-session-binary` hilang 2 cek berturut-turut) lalu
+      #      restart service supaya sesi desktop bisa diakses lagi tanpa re-run.
+      #   3. Deteksi crash host CRD lewat crashpad (service bisa tetap
+      #      "active" walau host crash / layar hitam).
+      # Anti tight-loop: restart maksimal 1x per 2 menit.
+      # ============================================================
       - name: Keep Alive
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/20-keep-alive.sh"

@@ -7,6 +7,21 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Added
 
+- **Keep-alive Cinnamon 26 kini monitor loop penuh dengan auto-recovery.**
+  Sebelumnya `scripts/cinnamon/20-keep-alive.sh` hanya `sleep` sampai batas
+  job, sehingga crash host/daemon CRD atau sesi Cinnamon di tengah sesi tidak
+  pernah pulih. Sekarang script memeriksa tiap 5 menit dan mencatat heartbeat
+  (waktu aktif, sisa waktu, PID `cinnamon`/`cinnamon-session-binary`, jumlah
+  restart):
+  - restart `chrome-remote-desktop@runner` bila service tidak aktif;
+  - deteksi sesi Cinnamon mati (proses `cinnamon` atau
+    `cinnamon-session-binary` hilang 2 cek berturut-turut) lalu restart
+    service, plus peringatan bila PID `cinnamon` berubah (crash + respawn);
+  - deteksi crash host CRD lewat crashpad (`crd_crashpad/completed`), karena
+    host bisa crash sementara service tetap `active` dan client melihat layar
+    hitam;
+  - anti tight-loop: restart dibatasi minimal 2 menit sekali, dan sisa waktu
+    dihitung dari `JOB_START_EPOCH` agar tidak menabrak timeout job 360 menit.
 - **Animasi Cinnamon 26 diperlambat 2x (`CINNAMON_SLOWDOWN_FACTOR=2`).**
   Workflow Cinnamon menulis environment slowdown system/user
   (`/etc/environment.d/99-cinnamon-animation-slow.conf`, `/etc/environment`,
@@ -52,6 +67,18 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Fixed
 
+- **Instalasi Chrome Remote Desktop di Ubuntu 24.04 (noble) kini berhasil
+  dengan `libxtst6` dari Ubuntu 26.04 (issue #18).** CRD 159 mensyaratkan
+  `libxtst6 >= 2:1.2.5`, sedangkan noble hanya menyediakan `2:1.2.3`.
+  `scripts/gnome24/08-install-chrome-remote-desktop.sh` sekarang mencoba
+  `apt-get install` normal lebih dulu; bila gagal, mencari `.deb` `libxtst6`
+  secara dinamis di indeks Packages Ubuntu 26.04 (`resolute`, fallback
+  `questing`; mirror Azure/`archive.ubuntu.com`), memasangnya dengan
+  `dpkg -i`, lalu mengulang instalasi CRD. Bila Recommends masih menghalangi,
+  instalasi diulang dengan `--no-install-recommends`. Script fail-fast
+  memastikan binary ada di `/opt/google/chrome-remote-desktop/`
+  (`chrome-remote-desktop` + `start-host`), bukan `/usr/bin`, dan verifikasi
+  instalasi GNOME 24.04 ikut mengecek path tersebut.
 - **Pencegahan penguncian tak sengaja di Cinnamon (`Ctrl+Alt+L`).** Pengaturan
   auto-lock/screensaver tidak menonaktifkan lock manual, sehingga pintasan
   tersebut dapat membuat pengguna terjebak di layar yang meminta kata sandi
