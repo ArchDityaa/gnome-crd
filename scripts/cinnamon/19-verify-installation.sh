@@ -40,6 +40,7 @@ cat /etc/dconf/db/local.d/99-crd-no-lock || true
 echo "--- gsettings (runner) ---"
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.screensaver lock-enabled || true
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.screensaver idle-activation-enabled || true
+sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.keybindings.media-keys screensaver || true
 sudo -u runner dbus-run-session -- gsettings get org.cinnamon.desktop.session idle-delay || true
 echo "::endgroup::"
 

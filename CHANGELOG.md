@@ -152,7 +152,7 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 ### Security
 
 - **Mitigasi otomatis mode publik:**
-  - window otorisasi dipangkas 30 → 10 menit (script authorize + deadline form);
+  - window otorisasi dipangkas 30 → 15 menit (script authorize + deadline form);
   - PIN default `123456` **ditolak** di mode publik — wajib secret `CRD_PIN`
     non-default (min. 6 digit);
   - submit ke form di-rate-limit maksimal 10/menit dan dibatasi maksimal 3
