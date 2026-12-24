@@ -52,6 +52,17 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Fixed
 
+- **Pintasan Lock Screen Cinnamon (`Ctrl+Alt+L`) dinonaktifkan.** Sebelumnya,
+  pengaturan auto-lock/screensaver tidak menonaktifkan pintasan lock manual,
+  sehingga pengguna yang tidak sengaja menekannya dapat terjebak di layar
+  yang meminta kata sandi akun `runner`. Tanpa secret `RUNNER_PASSWORD`,
+  kata sandi akun tersebut dibuat acak per-run dan tidak ditampilkan; PIN CRD
+  bukan kata sandi akun Linux. Konfigurasi dconf dan fallback `gsettings`
+  kini mengosongkan keybinding `screensaver`. Perubahan ini ditujukan untuk
+  sesi CRD headless Cinnamon, bukan desktop lokal umum, dan berlaku pada
+  run workflow baru yang menggunakan kode terbaru; sesi lama tidak berubah
+  otomatis. Pengujian interaktif `Ctrl+Alt+L` di runner Cinnamon masih perlu
+  dilakukan untuk mengonfirmasi perilakunya.
 - **URL tunnel form otorisasi tidak lagi diumumkan sebelum benar-benar siap.**
   Sejak pertengahan Desember 2026 Cloudflare menunda penerbitan record DNS
   quick tunnel (bisa 8–12+ menit), sehingga pengecekan HTTPS singkat di runner
