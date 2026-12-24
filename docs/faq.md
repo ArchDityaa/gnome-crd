@@ -72,7 +72,7 @@ Struktur ini memudahkan penambahan desktop environment lain nanti.
 
 ## Bisa install software sendiri di dalam sesi?
 
-Bisa. Anda punya akses `sudo` penuh sebagai user `runner` (sudo tanpa password).
+Bisa. Anda punya akses `sudo` penuh sebagai user `runner` (sudo tanpa password). Password OS `runner` sendiri dibuat acak per run kecuali secret `RUNNER_PASSWORD` ditetapkan; PIN Chrome Remote Desktop bukan password OS. Pada workflow Cinnamon, auto-lock/screensaver dan shortcut Lock Screen `Ctrl+Alt+L` dikonfigurasi nonaktif. Jika sesi Cinnamon telanjur terkunci, hentikan run dan jalankan workflow baru setelah perubahan tersedia—jangan mengandalkan PIN CRD untuk membuka layar Linux.
 Password OS dibuat acak per run dan tidak ditampilkan, tetapi `sudo` tetap
 bekerja lewat aturan NOPASSWD. Install lewat `apt`, `snap` tidak tersedia
 (sengaja dihapus), atau pakai AppImage/Flatpak manual.

@@ -172,7 +172,7 @@ Chrome Remote Desktop versi terbaru tersedia.
 | **Catppuccin Macchiato + Mauve** | Theme GTK/Cinnamon Shell, ikon Zafiro Nord Dark Black (Cinnamon 26) & Papirus (GNOME 24.04), kursor, font JetBrainsMono Nerd Font — workflow Wayland BETA memakai tema default GNOME/Ubuntu dengan **dark mode otomatis** |
 | **safe-upgrade** | Pengganti `apt upgrade` yang tidak memutus sesi |
 
-Plus: timezone **WIB (Asia/Jakarta)**, screensaver & lock dimatikan. Workflow
+Plus: timezone **WIB (Asia/Jakarta)**, auto-lock/screensaver dimatikan; pada Cinnamon, shortcut keyboard Lock Screen (`Ctrl+Alt+L`) juga dikosongkan. Workflow
 Cinnamon 26 memakai wallpaper Catppuccin + tema lengkap dengan **Desktop bersih
 tanpa shortcut aplikasi**; GNOME 24.04 memakai wallpaper Catppuccin, tema
 lengkap, dan shortcut Safe Upgrade di Desktop. Hanya `GNOME 26 + CRD (Wayland

@@ -26,9 +26,10 @@ sudo dconf update || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.screensaver lock-enabled false || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.screensaver idle-activation-enabled false || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.screensaver lock-delay 0 || true
-# Matikan shortcut Lock Screen (Ctrl+Alt+L), yang tetap memicu lock manual
-# meskipun auto-lock/screensaver sudah dinonaktifkan.
-sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.keybindings screensaver "[]" || true
+# Kosongkan shortcut bawaan untuk kunci layar (Ctrl+Alt+L secara default di
+# Cinnamon). Ini tidak mematikan seluruh fasilitas lock; menu atau perintah
+# lock masih dapat menguncinya.
+sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.keybindings.media-keys screensaver "[]" || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.desktop.session idle-delay 0 || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.settings-daemon.plugins.power sleep-inactive-ac-type 'nothing' || true
 sudo -u runner dbus-launch --exit-with-session gsettings set org.cinnamon.settings-daemon.plugins.power sleep-inactive-battery-type 'nothing' || true

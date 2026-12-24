@@ -170,7 +170,7 @@ Chrome Remote Desktop package dependencies.
 | **Catppuccin Macchiato + Mauve** | GTK/Cinnamon Shell theme, Zafiro Nord Dark Black icons (Cinnamon 26) & Papirus icons (GNOME 24.04), cursors, JetBrainsMono Nerd Font — the Wayland BETA workflow uses the default GNOME/Ubuntu theme with **automatic dark mode** |
 | **safe-upgrade** | A drop-in replacement for `apt upgrade` that won't kill your session |
 
-Plus: timezone **Asia/Jakarta (WIB)**, screensaver & lock disabled. The
+Plus: timezone **Asia/Jakarta (WIB)**, auto-lock/screensaver disabled; on Cinnamon, the Lock Screen keyboard shortcut (`Ctrl+Alt+L`) is also cleared. The
 Cinnamon 26 workflow ships the Catppuccin wallpaper and full theme with a
 **clean Desktop (no application shortcuts)**; GNOME 24.04 ships the Catppuccin
 wallpaper, full theme, and a Safe Upgrade desktop shortcut. Only `GNOME 26 + CRD
