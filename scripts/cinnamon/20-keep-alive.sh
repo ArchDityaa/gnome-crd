@@ -21,7 +21,7 @@ CRASH_DIR="/run/user/$RUNNER_UID/crd_crashpad/completed"
 # akan menabrak timeout job dan mematikan sesi lebih cepat dari 6 jam.
 JOB_START="${JOB_START_EPOCH:-$(date +%s)}"
 JOB_LIMIT=$(( 360 * 60 ))   # samakan dengan timeout-minutes: 360
-GRACE=60                    # ruang untuk cleanup job
+GRACE=120                   # ruang cleanup + final sync state OpenCode
 INTERVAL=300                # heartbeat + health check tiap 5 menit
 RESTART_MIN_GAP=120         # anti tight-loop: min jeda antar restart
 RESTARTS=0                  # jumlah restart daemon CRD
@@ -30,6 +30,29 @@ LAST_RESTART=0              # epoch restart terakhir
 LAST_CINNAMON_PID=""
 LAST_CRASH_COUNT="$(find "$CRASH_DIR" -maxdepth 1 -name '*.dmp' 2>/dev/null | wc -l | tr -d ' ' || true)"
 LAST_CRASH_COUNT="${LAST_CRASH_COUNT:-0}"
+
+SYNC_SCRIPT="$SCRIPT_DIR/21-sync-opencode-state.sh"
+SYNC_INTERVAL="${OPENCODE_SYNC_INTERVAL:-300}"
+SYNC_PID=""
+
+stop_sync_daemon() {
+  local pid="${SYNC_PID:-}"
+  [ -n "$pid" ] || return 0
+  if kill -0 "$pid" 2>/dev/null; then
+    kill -TERM "$pid" 2>/dev/null || true
+    local i
+    for i in $(seq 1 20); do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      kill -KILL "$pid" 2>/dev/null || true
+    fi
+  fi
+  wait "$pid" 2>/dev/null || true
+  SYNC_PID=""
+}
+trap stop_sync_daemon EXIT
 
 get_cinnamon_pid() {
   pgrep -u runner -x cinnamon 2>/dev/null | head -n 1 || true
@@ -47,6 +70,14 @@ echo -e "  ${C_YELLOW}[INFO] Keep-alive: monitor tiap ${INTERVAL}s sampai batas 
 echo -e "  [INFO] Access : https://remotedesktop.google.com/access"
 echo -e "  [INFO] User   : runner"
 echo "=============================================================="
+
+if [ -n "${SESSION_STATE_PASSPHRASE:-}" ] && [ -n "${SESSION_BACKUP_TOKEN:-}" ] && [ -f "$SYNC_SCRIPT" ]; then
+  bash "$SYNC_SCRIPT" --loop --interval "$SYNC_INTERVAL" &
+  SYNC_PID=$!
+  echo -e "  ${C_YELLOW}[INFO] Sync state OpenCode aktif tiap ${SYNC_INTERVAL}s (PID ${SYNC_PID}).${C_NC}"
+else
+  echo -e "  ${C_YELLOW}[INFO] Sync state OpenCode dilewati (secret state belum diset).${C_NC}"
+fi
 
 while :; do
   NOW=$(date +%s)
@@ -164,6 +195,16 @@ while :; do
   fi
   sleep "$SLEEP_NOW"
 done
+
+stop_sync_daemon
+if [ -n "${SESSION_STATE_PASSPHRASE:-}" ] && [ -n "${SESSION_BACKUP_TOKEN:-}" ] && [ -f "$SYNC_SCRIPT" ]; then
+  echo -e "  ${C_YELLOW}[INFO] Final sync state OpenCode sebelum job berakhir...${C_NC}"
+  if ! bash "$SYNC_SCRIPT" --final; then
+    echo "::warning::Final sync state OpenCode gagal; snapshot periodik terakhir tetap tersimpan."
+  fi
+else
+  echo -e "  [INFO] Final sync state OpenCode dilewati (secret state belum diset).${C_NC}"
+fi
 
 echo ""
 echo "=============================================================="

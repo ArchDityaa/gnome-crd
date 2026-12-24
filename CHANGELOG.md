@@ -7,6 +7,28 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
 
 ### Added
 
+- **Cinnamon 26: persistensi sesi OpenCode antar-run (opsional, terenkripsi).**
+  Workflow Cinnamon kini menginstal `@opencode/cli` via
+  `scripts/cinnamon/06-install-opencode-cli.sh` dan dapat menyimpan state
+  OpenCode ke repo privat `ArchDityaa/gnome-crd-session-backup` branch `state`:
+  - `scripts/cinnamon/07-restore-opencode-state.sh` memulihkan snapshot sebelum
+    desktop dimulai (fallback ke generation `previous` bila `latest` rusak,
+    verifikasi SHA-256 + dekripsi OpenSSL, `chmod 600` untuk credential, dan
+    mengekstrak WIP repo ke `~/restore/repo-wip-<snapshot>` tanpa auto-apply).
+  - `scripts/cinnamon/21-sync-opencode-state.sh` membuat backup SQLite online
+    (`opencode.db` dan `~/.9router/db/data.sqlite`), menyertakan config/credential
+    OpenCode (`~/.config/opencode`, `~/.local/state/opencode`) dan WIP repo,
+    enkripsi AES-256-CBC + PBKDF2 200.000 iterasi, lalu force-push satu commit
+    orphan ke branch `state` (menyimpan `latest` + `previous`). Upload dilewati
+    bila state tidak berubah.
+  - `scripts/cinnamon/20-keep-alive.sh` menjalankan sync periodik tiap 5 menit
+    (dapat diatur via `OPENCODE_SYNC_INTERVAL`) + final sync sebelum batas job
+    (`GRACE` dinaikkan ke 120 detik).
+  - `scripts/cinnamon/19-verify-installation.sh` memeriksa ketersediaan OpenCode
+    CLI. Secret baru: `SESSION_BACKUP_TOKEN` dan `SESSION_STATE_PASSPHRASE`;
+    variable opsional: `OPENCODE_STATE_REPO`, `OPENCODE_CLI_VERSION`,
+    `OPENCODE_SYNC_INTERVAL`. Tanpa secret, fitur dilewati dan workflow tetap
+    berjalan normal. Dokumentasi ditambahkan di `README.md` dan `README.en.md`.
 - **Keep-alive Cinnamon 26 kini monitor loop penuh dengan auto-recovery.**
   Sebelumnya `scripts/cinnamon/20-keep-alive.sh` hanya `sleep` sampai batas
   job, sehingga crash host/daemon CRD atau sesi Cinnamon di tengah sesi tidak

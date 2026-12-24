@@ -130,6 +130,29 @@ Cloudflare Named). Bila secret tidak diisi, provider tersebut dilewati dan
 default tetap memakai localhost.run, Pinggy, dan Cloudflare quick. Kredensial
 provider tetap tidak pernah dicetak ke log manager.
 
+### Lanjut sesi OpenCode antar-run (opsional, Cinnamon 26)
+
+Workflow Cinnamon 26 menginstal `@opencode/cli` lewat `npm install -g` dan
+dapat menyimpan state OpenCode ke repo GitHub privat
+`ArchDityaa/gnome-crd-session-backup` (branch `state`) agar sesi, config,
+credential provider, `~/.9router`, dan perubahan repo yang belum di-commit
+tidak hilang saat runner berganti. Aktifkan dengan secret di
+**Settings → Secrets and variables → Actions**:
+
+- `SESSION_BACKUP_TOKEN` — token dengan akses baca/tulis ke repo backup privat.
+- `SESSION_STATE_PASSPHRASE` — passphrase enkripsi snapshot (AES-256-CBC +
+  PBKDF2 200.000 iterasi). Simpan salinan aman; tanpa passphrase ini snapshot
+  tidak bisa dipulihkan.
+
+Opsional: variable `OPENCODE_STATE_REPO` (default
+`ArchDityaa/gnome-crd-session-backup`), `OPENCODE_CLI_VERSION` (pin versi npm),
+dan `OPENCODE_SYNC_INTERVAL` (detik, default 300). Snapshot dibuat otomatis
+tiap 5 menit + checkpoint akhir sebelum job berakhir, lalu dipulihkan sebelum
+desktop dimulai. `~/.config/gh` dan file runtime/log tidak disertakan.
+Perubahan repo yang belum di-commit diekstrak terpisah ke
+`~/restore/repo-wip-<snapshot>` (tidak diterapkan otomatis). Tanpa secret di
+atas, workflow tetap berjalan normal seperti sebelumnya.
+
 ---
 
 ## Cocok untuk
@@ -399,7 +422,9 @@ buka <https://remotedesktop.google.com/access>, pilih device bernama **gnome**
 
 - **Maksimal 6 jam per run.** Ini batas job GitHub-hosted. Rencanakan pekerjaan
   Anda; simpan hasil ke GitHub/cloud, karena VM akan hilang setelahnya.
-- **Instance sekali pakai.** Tidak ada penyimpanan permanen antar-run.
+- **Instance sekali pakai.** Tidak ada penyimpanan permanen antar-run, kecuali
+  state OpenCode di workflow Cinnamon 26 yang diaktifkan lewat secret backup
+  (lihat *Lanjut sesi OpenCode antar-run*).
 - **GNOME 26 Wayland masih eksperimental di sisi CRD.** Host bisa crash saat
   EI reconnect; workflow me-restart otomatis. Jika layar blank, tunggu 1–2
   menit lalu reconnect — jangan langsung cancel.
@@ -495,6 +520,7 @@ Panduan pengembangan: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── crd-web-auth.py          # server form otorisasi (header token + E2E + status)
 │   ├── lib/
 │   │   ├── crd-tunnel.sh        # wrapper bash untuk tunnel-manager
+│   │   ├── opencode-state.sh    # helper enkripsi/API backup state OpenCode
 │   │   ├── tunnel-manager.py    # orkestrasi multi-provider + failover
 │   │   └── tunnel_verify.py     # DNS + HTTPS + verifikasi health ber-nonce
 │   └── safe-upgrade.sh          # helper anti-putus-sesi

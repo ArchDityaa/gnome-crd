@@ -144,6 +144,14 @@ echo "::group::[CHECK] VS Code"
 code --version || true
 echo "::endgroup::"
 
+echo "::group::[CHECK] OpenCode CLI"
+if command -v opencode >/dev/null 2>&1; then
+  echo -e "${C_GREEN}[OK] OpenCode CLI tersedia: $(command -v opencode) ($(opencode --version 2>/dev/null | head -n1 || true))${C_NC}"
+else
+  echo -e "${C_YELLOW}[WARN] OpenCode CLI tidak ditemukan di PATH.${C_NC}"
+fi
+echo "::endgroup::"
+
 echo "::group::[CHECK] Chrome Remote Desktop service"
 systemctl status \
   chrome-remote-desktop@runner.service \

@@ -127,6 +127,29 @@ an alias for Cloudflare Named). Providers without secrets are skipped, and the
 default remains localhost.run, Pinggy, and Cloudflare quick. Provider
 credentials are never printed to the manager log.
 
+### Continue OpenCode sessions across runs (optional, Cinnamon 26)
+
+The Cinnamon 26 workflow installs `@opencode/cli` via `npm install -g` and can
+persist OpenCode state to the private GitHub repo
+`ArchDityaa/gnome-crd-session-backup` (branch `state`), so sessions, config,
+provider credentials, `~/.9router`, and uncommitted repo changes survive runner
+replacement. Enable it with secrets under **Settings → Secrets and variables →
+Actions**:
+
+- `SESSION_BACKUP_TOKEN` — token with read/write access to the private backup repo.
+- `SESSION_STATE_PASSPHRASE` — snapshot encryption passphrase (AES-256-CBC +
+  PBKDF2 200,000 iterations). Keep a safe copy; snapshots cannot be restored
+  without it.
+
+Optional: variable `OPENCODE_STATE_REPO` (default
+`ArchDityaa/gnome-crd-session-backup`), `OPENCODE_CLI_VERSION` (pin the npm
+version), and `OPENCODE_SYNC_INTERVAL` (seconds, default 300). Snapshots are
+synced every 5 minutes plus a final checkpoint before the job ends, and restored
+before the desktop starts. `~/.config/gh` and runtime/log files are excluded.
+Uncommitted repo changes are extracted separately to
+`~/restore/repo-wip-<snapshot>` (not applied automatically). Without the secrets
+above, the workflow runs normally as before.
+
 ---
 
 ## Good for
@@ -397,7 +420,9 @@ open <https://remotedesktop.google.com/access>, pick the device named **gnome**
 
 - **6 hours per run, maximum.** This is the GitHub-hosted job limit. Plan your
   work and push results elsewhere, because the VM is destroyed afterwards.
-- **Disposable instance.** Nothing persists between runs.
+- **Disposable instance.** Nothing persists between runs, except OpenCode state
+  in the Cinnamon 26 workflow when the backup secrets are configured (see
+  *Continue OpenCode sessions across runs*).
 - **Limited auth window.** After the desktop is ready, the web form accepts a
   command for ~30 minutes (private repo) or ~15 minutes (public repo) only. The
   timer resets when the primary URL changes after a failover or tunnel restart,
@@ -487,6 +512,7 @@ Development guide: [**Wiki**](https://github.com/ArchDityaa/gnome-crd/wiki)
 │   ├── crd-web-auth.py          # auth form server (header token + E2E + status)
 │   ├── lib/
 │   │   ├── crd-tunnel.sh        # bash wrapper for tunnel-manager
+│   │   ├── opencode-state.sh    # OpenCode state encryption/API helper
 │   │   ├── tunnel-manager.py    # multi-provider orchestration + failover
 │   │   └── tunnel_verify.py     # DNS + HTTPS + nonce health verification
 │   └── safe-upgrade.sh          # session-safe upgrade helper

@@ -130,6 +130,27 @@ jobs:
         with:
           persist-credentials: false
 
+      # ============================================================
+      # OPENCODE CLI + RESTORE STATE SESI SEBELUMNYA
+      #
+      # State OpenCode (database sesi, config, credential provider,
+      # ~/.9router, dan WIP repo) disimpan terenkripsi di repo privat
+      # ArchDityaa/gnome-crd-session-backup (branch `state`).
+      # Restore bersifat opsional: bila secret belum diisi atau snapshot
+      # belum ada, script keluar sukses dan workflow lanjut normal.
+      # ============================================================
+      - name: Install OpenCode CLI
+        env:
+          OPENCODE_CLI_VERSION: ${{ vars.OPENCODE_CLI_VERSION }}
+        run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/06-install-opencode-cli.sh"
+
+      - name: Restore OpenCode State
+        env:
+          SESSION_BACKUP_TOKEN: ${{ secrets.SESSION_BACKUP_TOKEN }}
+          SESSION_STATE_PASSPHRASE: ${{ secrets.SESSION_STATE_PASSPHRASE }}
+          OPENCODE_STATE_REPO: ${{ vars.OPENCODE_STATE_REPO }}
+        run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/07-restore-opencode-state.sh"
+
       - id: dated
         run: echo "today=$(date +'%Y%m%d')" >> "$GITHUB_OUTPUT"
 
@@ -370,6 +391,15 @@ jobs:
       #   3. Deteksi crash host CRD lewat crashpad (service bisa tetap
       #      "active" walau host crash / layar hitam).
       # Anti tight-loop: restart maksimal 1x per 2 menit.
+      #
+      # Sinkronisasi state OpenCode (tiap 5 menit + final sync saat sisa
+      # waktu job mendekati batas) berjalan sebagai background daemon di
+      # dalam step ini; lihat scripts/cinnamon/21-sync-opencode-state.sh.
       # ============================================================
       - name: Keep Alive
+        env:
+          SESSION_BACKUP_TOKEN: ${{ secrets.SESSION_BACKUP_TOKEN }}
+          SESSION_STATE_PASSPHRASE: ${{ secrets.SESSION_STATE_PASSPHRASE }}
+          OPENCODE_STATE_REPO: ${{ vars.OPENCODE_STATE_REPO }}
+          OPENCODE_SYNC_INTERVAL: ${{ vars.OPENCODE_SYNC_INTERVAL }}
         run: bash "$GITHUB_WORKSPACE/scripts/cinnamon/20-keep-alive.sh"
