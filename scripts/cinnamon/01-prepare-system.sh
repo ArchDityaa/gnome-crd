@@ -78,6 +78,32 @@ echo '$nrconf{restart} = '"'"'l'"'"';' | sudo tee /etc/needrestart/needrestart.c
 echo '$nrconf{kernelhints} = 0;' | sudo tee -a /etc/needrestart/needrestart.conf.d/99-no-restart.conf > /dev/null
 echo '$nrconf{check} = 0;' | sudo tee -a /etc/needrestart/needrestart.conf.d/99-no-restart.conf > /dev/null
 
+# Prevent init-script restarts while packages are upgraded in the
+# systemd-less GitHub Actions runner. dpkg/install scripts use
+# policy-rc.d through invoke-rc.d; exit 101 tells invoke-rc.d to skip
+# the action without treating it as a package configuration failure.
+POLICY_RC_BACKUP="$(mktemp)"
+if [ -e /usr/sbin/policy-rc.d ]; then
+  sudo cp -a /usr/sbin/policy-rc.d "$POLICY_RC_BACKUP"
+  __POLICY_RC_EXISTED=1
+else
+  __POLICY_RC_EXISTED=0
+fi
+cleanup_policy_rc() {
+  if [ "$__POLICY_RC_EXISTED" -eq 1 ]; then
+    sudo cp -a "$POLICY_RC_BACKUP" /usr/sbin/policy-rc.d
+  else
+    sudo rm -f /usr/sbin/policy-rc.d
+  fi
+  rm -f "$POLICY_RC_BACKUP"
+}
+trap cleanup_policy_rc EXIT
+sudo tee /usr/sbin/policy-rc.d >/dev/null <<'EOF'
+#!/bin/sh
+exit 101
+EOF
+sudo chmod 0755 /usr/sbin/policy-rc.d
+
 echo -e "${C_YELLOW}[INFO] Tuning apt for speed (retries, pipelining, minimal index languages)...${C_NC}"
 sudo install -D -m 0644 "$REPO_ROOT/assets/cinnamon/apt/99-speed.conf" /etc/apt/apt.conf.d/99-speed
 
@@ -120,4 +146,6 @@ sudo NEEDRESTART_MODE=l DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
   -o Dpkg::Use-Pty=0
 
 __prepare_end=$(date +%s)
+cleanup_policy_rc
+trap - EXIT
 echo -e "${C_GREEN}[OK] System prepared. (Elapsed: $((__prepare_end-__prepare_start))s)${C_NC}"
