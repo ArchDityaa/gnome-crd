@@ -6,12 +6,14 @@
 #   --once              (default) satu kali sync
 #   --final             satu kali sync checkpoint akhir
 #   --loop              sync periodik untuk background keep-alive
-#   --interval <detik>  interval mode loop (default: OPENCODE_SYNC_INTERVAL atau 300)
+#   --interval <detik>  interval sukses mode loop (default: OPENCODE_SYNC_INTERVAL atau 300)
 #
 # Secret/variable:
-#   SESSION_BACKUP_TOKEN     (secret) token repo backup privat
-#   SESSION_STATE_PASSPHRASE (secret) passphrase enkripsi OpenSSL
-#   OPENCODE_STATE_REPO      (opsional) default ArchDityaa/gnome-crd-session-backup
+#   SESSION_BACKUP_TOKEN        (secret) token repo backup privat
+#   SESSION_STATE_PASSPHRASE    (secret) passphrase enkripsi OpenSSL
+#   OPENCODE_STATE_REPO         (opsional) default ArchDityaa/gnome-crd-session-backup
+#   OPENCODE_SYNC_INITIAL_DELAY (opsional, mode loop) jeda sebelum sync pertama, default 60
+#   OPENCODE_SYNC_RETRY_DELAY   (opsional, mode loop) jeda retry setelah gagal, default 30
 set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +26,8 @@ C_CYAN='\033[1;36m'; C_GREEN='\033[1;32m'; C_YELLOW='\033[1;33m'; C_NC='\033[0m'
 
 MODE="once"
 INTERVAL="${OPENCODE_SYNC_INTERVAL:-300}"
+INITIAL_DELAY="${OPENCODE_SYNC_INITIAL_DELAY:-60}"
+RETRY_DELAY="${OPENCODE_SYNC_RETRY_DELAY:-30}"
 
 while [ "$#" -gt 0 ]; do
   case "$1" in
@@ -44,6 +48,14 @@ done
 
 if [[ ! "$INTERVAL" =~ ^[0-9]+$ ]] || [ "$INTERVAL" -lt 1 ]; then
   state_err "Interval tidak valid: $INTERVAL"
+  exit 2
+fi
+if [[ ! "$INITIAL_DELAY" =~ ^[0-9]+$ ]]; then
+  state_err "Initial delay tidak valid: $INITIAL_DELAY"
+  exit 2
+fi
+if [[ ! "$RETRY_DELAY" =~ ^[0-9]+$ ]] || [ "$RETRY_DELAY" -lt 1 ]; then
+  state_err "Retry delay tidak valid: $RETRY_DELAY"
   exit 2
 fi
 
@@ -88,6 +100,40 @@ copy_state_dir() {
     mkdir -p "$(dirname -- "$run/stage/home/$rel")"
     cp -a "$TARGET_HOME/$rel" "$run/stage/home/$rel"
   fi
+}
+
+# Salin state 9router yang perlu dipertahankan (auth, DB, secret), tanpa
+# runtime/log/katalog model/backup SQLite yang besar dan bersifat regenerable.
+copy_router_state() {
+  local run="$1"
+  local src="$TARGET_HOME/.9router"
+  local dst="$run/stage/home/.9router"
+  [ -d "$src" ] || return 0
+  mkdir -p "$dst"
+  local item base dbitem dbname
+  for item in "$src"/* "$src"/.[!.]* "$src"/..?*; do
+    [ -e "$item" ] || [ -L "$item" ] || continue
+    base="$(basename -- "$item")"
+    case "$base" in
+      runtime|logs|launcher.pid|model-catalog*.json)
+        continue ;;
+      db)
+        mkdir -p "$dst/db"
+        for dbitem in "$item"/* "$item"/.[!.]* "$item"/..?*; do
+          [ -e "$dbitem" ] || [ -L "$dbitem" ] || continue
+          dbname="$(basename -- "$dbitem")"
+          case "$dbname" in
+            backups|data.sqlite|data.sqlite-wal|data.sqlite-shm|data.sqlite-journal)
+              continue ;;
+          esac
+          cp -a "$dbitem" "$dst/db/" || return 1
+        done
+        ;;
+      *)
+        cp -a "$item" "$dst/" || return 1
+        ;;
+    esac
+  done
 }
 
 build_wip() {
@@ -192,10 +238,11 @@ upload_snapshot() {
   git -C "$gitdir" add -A || return 1
   git -C "$gitdir" commit -q -m "state: snapshot OpenCode ${snapshot_id}" || return 1
 
-  local auth_b64
+  local auth_b64 git_url
   auth_b64="$(printf 'x-access-token:%s' "$TOKEN" | base64 | tr -d '\n')"
+  git_url="${OPENCODE_STATE_GIT_URL:-https://github.com/${REPO}.git}"
   git -C "$gitdir" config --local http.extraheader "AUTHORIZATION: basic $auth_b64" || return 1
-  git -C "$gitdir" remote add origin "https://github.com/${REPO}.git" || return 1
+  git -C "$gitdir" remote add origin "$git_url" || return 1
 
   local push_ok=0
   if GIT_TERMINAL_PROMPT=0 timeout 90 git -C "$gitdir" -c credential.helper= \
@@ -225,7 +272,7 @@ sync_once() {
   copy_state_dir "$run" ".local/share/opencode" || return 1
   copy_state_dir "$run" ".config/opencode" || return 1
   copy_state_dir "$run" ".local/state/opencode" || return 1
-  copy_state_dir "$run" ".9router" || return 1
+  copy_router_state "$run" || return 1
 
   # OpenCode: backup SQLite online, buang WAL/SHM/log/runtime service.
   local oc_share="$run/stage/home/.local/share/opencode"
@@ -312,19 +359,25 @@ if [ "$MODE" = "loop" ]; then
   STOP=0
   SLEEP_PID=""
   trap 'STOP=1; if [ -n "${SLEEP_PID:-}" ]; then kill "$SLEEP_PID" 2>/dev/null || true; fi' TERM INT
-  echo -e "${C_CYAN}[INFO] Sync state OpenCode loop aktif (interval ${INTERVAL}s).${C_NC}"
-  while :; do
-    if sync_once; then
-      :
-    else
-      state_warn "Sync state OpenCode gagal; akan dicoba lagi siklus berikutnya."
-    fi
-    [ "$STOP" -eq 1 ] && break
-    sleep "$INTERVAL" &
+  echo -e "${C_CYAN}[INFO] Sync state OpenCode loop aktif (interval ${INTERVAL}s, initial delay ${INITIAL_DELAY}s, retry ${RETRY_DELAY}s).${C_NC}"
+  if [ "$INITIAL_DELAY" -gt 0 ]; then
+    sleep "$INITIAL_DELAY" &
     SLEEP_PID=$!
     wait "$SLEEP_PID" 2>/dev/null || true
     SLEEP_PID=""
+  fi
+  while [ "$STOP" -eq 0 ]; do
+    if sync_once; then
+      NEXT_DELAY="$INTERVAL"
+    else
+      state_warn "Sync state OpenCode gagal; akan dicoba lagi dalam ${RETRY_DELAY}s."
+      NEXT_DELAY="$RETRY_DELAY"
+    fi
     [ "$STOP" -eq 1 ] && break
+    sleep "$NEXT_DELAY" &
+    SLEEP_PID=$!
+    wait "$SLEEP_PID" 2>/dev/null || true
+    SLEEP_PID=""
   done
   exit 0
 fi

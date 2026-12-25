@@ -62,11 +62,13 @@ state_read_sha_file() {
 }
 
 # Backup SQLite online (aman walau DB sedang dibuka aplikasi).
+# Retry singkat untuk mengantisipasi lock/init sementara saat aplikasi baru start.
 state_sqlite_backup() {
-  local src="$1" dst="$2"
+  local src="$1" dst="$2" attempt
   [ -f "$src" ] || return 0
   mkdir -p "$(dirname -- "$dst")"
-  python3 - "$src" "$dst" <<'PY'
+  for attempt in 1 2 3; do
+    if python3 - "$src" "$dst" <<'PY'
 import sqlite3
 import sys
 
@@ -82,6 +84,15 @@ finally:
     dst.close()
     src.close()
 PY
+    then
+      return 0
+    fi
+    rm -f "$dst" "$dst-wal" "$dst-shm" "$dst-journal"
+    if [ "$attempt" -lt 3 ]; then
+      sleep 2
+    fi
+  done
+  return 1
 }
 
 state_encrypt_file() {

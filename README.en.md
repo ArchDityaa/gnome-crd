@@ -143,12 +143,18 @@ Actions**:
 
 Optional: variable `OPENCODE_STATE_REPO` (default
 `ArchDityaa/gnome-crd-session-backup`), `OPENCODE_CLI_VERSION` (pin the npm
-version), and `OPENCODE_SYNC_INTERVAL` (seconds, default 300). Snapshots are
-synced every 5 minutes plus a final checkpoint before the job ends, and restored
-before the desktop starts. `~/.config/gh` and runtime/log files are excluded.
-Uncommitted repo changes are extracted separately to
-`~/restore/repo-wip-<snapshot>` (not applied automatically). Without the secrets
-above, the workflow runs normally as before.
+version), `OPENCODE_SYNC_INTERVAL` (seconds, default 300),
+`OPENCODE_SYNC_INITIAL_DELAY` (delay before the first sync, default 60 seconds),
+and `OPENCODE_SYNC_RETRY_DELAY` (retry delay after a failed sync, default 30
+seconds). Snapshots are synced every 5 minutes plus a final checkpoint before
+the job ends (with a safety timeout), and restored before the desktop starts.
+`~/.config/gh` is excluded, and so are runtime/log files:
+`~/.9router/runtime`, `~/.9router/logs`, `~/.9router/model-catalog*.json`,
+`~/.9router/launcher.pid`, `~/.9router/db/backups`, OpenCode log/service/pty,
+and SQLite WAL/SHM files (recreated by the online SQLite backup). Uncommitted
+repo changes are extracted separately to `~/restore/repo-wip-<snapshot>` (not
+applied automatically). Without the secrets above, the workflow runs normally
+as before.
 
 ---
 

@@ -146,12 +146,18 @@ tidak hilang saat runner berganti. Aktifkan dengan secret di
 
 Opsional: variable `OPENCODE_STATE_REPO` (default
 `ArchDityaa/gnome-crd-session-backup`), `OPENCODE_CLI_VERSION` (pin versi npm),
-dan `OPENCODE_SYNC_INTERVAL` (detik, default 300). Snapshot dibuat otomatis
-tiap 5 menit + checkpoint akhir sebelum job berakhir, lalu dipulihkan sebelum
-desktop dimulai. `~/.config/gh` dan file runtime/log tidak disertakan.
-Perubahan repo yang belum di-commit diekstrak terpisah ke
-`~/restore/repo-wip-<snapshot>` (tidak diterapkan otomatis). Tanpa secret di
-atas, workflow tetap berjalan normal seperti sebelumnya.
+`OPENCODE_SYNC_INTERVAL` (detik, default 300), `OPENCODE_SYNC_INITIAL_DELAY`
+(jeda sebelum sync pertama, default 60 detik), dan `OPENCODE_SYNC_RETRY_DELAY`
+(jeda retry setelah sync gagal, default 30 detik). Snapshot dibuat otomatis
+tiap 5 menit + checkpoint akhir sebelum job berakhir (dengan timeout pengaman),
+lalu dipulihkan sebelum desktop dimulai. `~/.config/gh` tidak disertakan; file
+runtime/log juga tidak ikut di-backup: `~/.9router/runtime`, `~/.9router/logs`,
+`~/.9router/model-catalog*.json`, `~/.9router/launcher.pid`,
+`~/.9router/db/backups`, log/service/pty OpenCode, serta WAL/SHM SQLite
+(dibuat ulang lewat backup SQLite online). Perubahan repo yang belum di-commit
+diekstrak terpisah ke `~/restore/repo-wip-<snapshot>` (tidak diterapkan
+otomatis). Tanpa secret di atas, workflow tetap berjalan normal seperti
+sebelumnya.
 
 ---
 

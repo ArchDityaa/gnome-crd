@@ -199,8 +199,8 @@ done
 stop_sync_daemon
 if [ -n "${SESSION_STATE_PASSPHRASE:-}" ] && [ -n "${SESSION_BACKUP_TOKEN:-}" ] && [ -f "$SYNC_SCRIPT" ]; then
   echo -e "  ${C_YELLOW}[INFO] Final sync state OpenCode sebelum job berakhir...${C_NC}"
-  if ! bash "$SYNC_SCRIPT" --final; then
-    echo "::warning::Final sync state OpenCode gagal; snapshot periodik terakhir tetap tersimpan."
+  if ! timeout 80 bash "$SYNC_SCRIPT" --final; then
+    echo "::warning::Final sync state OpenCode gagal/timeout; snapshot periodik terakhir tetap tersimpan."
   fi
 else
   echo -e "  [INFO] Final sync state OpenCode dilewati (secret state belum diset).${C_NC}"

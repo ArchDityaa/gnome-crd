@@ -20,14 +20,22 @@ Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/).
     OpenCode (`~/.config/opencode`, `~/.local/state/opencode`) dan WIP repo,
     enkripsi AES-256-CBC + PBKDF2 200.000 iterasi, lalu force-push satu commit
     orphan ke branch `state` (menyimpan `latest` + `previous`). Upload dilewati
-    bila state tidak berubah.
+    bila state tidak berubah. File runtime/log tidak ikut di-backup:
+    `~/.9router/runtime`, `logs`, `model-catalog*.json`, `launcher.pid`,
+    `db/backups`, log/service/pty OpenCode, dan WAL/SHM SQLite (SQLite backup
+    online dengan retry singkat). Mode `--loop` memakai delay awal 60 detik
+    (`OPENCODE_SYNC_INITIAL_DELAY`) dan retry 30 detik setelah gagal
+    (`OPENCODE_SYNC_RETRY_DELAY`) agar tidak menunggu interval penuh 5 menit.
   - `scripts/cinnamon/20-keep-alive.sh` menjalankan sync periodik tiap 5 menit
     (dapat diatur via `OPENCODE_SYNC_INTERVAL`) + final sync sebelum batas job
-    (`GRACE` dinaikkan ke 120 detik).
+    dengan timeout pengaman (`GRACE` 120 detik). Unit test baru mencakup
+    fallback restore `latest` → `previous`, checksum/passphrase mismatch,
+    retry loop, mode `--final`, dan daftar file yang dikecualikan.
   - `scripts/cinnamon/19-verify-installation.sh` memeriksa ketersediaan OpenCode
     CLI. Secret baru: `SESSION_BACKUP_TOKEN` dan `SESSION_STATE_PASSPHRASE`;
     variable opsional: `OPENCODE_STATE_REPO`, `OPENCODE_CLI_VERSION`,
-    `OPENCODE_SYNC_INTERVAL`. Tanpa secret, fitur dilewati dan workflow tetap
+    `OPENCODE_SYNC_INTERVAL`, `OPENCODE_SYNC_INITIAL_DELAY`,
+    `OPENCODE_SYNC_RETRY_DELAY`. Tanpa secret, fitur dilewati dan workflow tetap
     berjalan normal. Dokumentasi ditambahkan di `README.md` dan `README.en.md`.
 - **Keep-alive Cinnamon 26 kini monitor loop penuh dengan auto-recovery.**
   Sebelumnya `scripts/cinnamon/20-keep-alive.sh` hanya `sleep` sampai batas
